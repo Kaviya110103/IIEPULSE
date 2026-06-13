@@ -4171,3 +4171,806 @@ export function AdminFeeManagement() {
     </div>
   )
 }
+
+function AdminMediaManager({ type }) {
+  const isGallery = type === 'gallery'
+  const config = isGallery
+    ? {
+      title: 'Gallery',
+      sub: 'Upload event photos with titles',
+      endpoint: '/gallery/',
+      fileField: 'image',
+      accept: 'image/*',
+      icon: 'fa-images',
+      empty: 'No gallery photos uploaded yet',
+      button: 'Upload Photo',
+    }
+    : {
+      title: 'Vlogs',
+      sub: 'Upload videos with titles',
+      endpoint: '/vlogs/',
+      fileField: 'video',
+      accept: 'video/*',
+      icon: 'fa-video',
+      empty: 'No vlogs uploaded yet',
+      button: 'Upload Video',
+    }
+
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [form, setForm] = useState({ title: '', file: null })
+  const [previewItem, setPreviewItem] = useState(null)
+
+  const load = async () => {
+    setLoading(true)
+    try {
+      const r = await api.get(config.endpoint)
+      setItems(r.data.results || r.data || [])
+    } catch (err) {
+      toast.error(`Failed to load ${config.title.toLowerCase()}`)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { load() }, [config.endpoint])
+
+  const upload = async (e) => {
+    e.preventDefault()
+    if (!form.title.trim()) return toast.error('Title is required')
+    if (!form.file) return toast.error(`${isGallery ? 'Photo' : 'Video'} is required`)
+
+    const data = new FormData()
+    data.append('title', form.title.trim())
+    data.append(config.fileField, form.file)
+
+    setSaving(true)
+    try {
+      await api.post(config.endpoint, data, { headers: { 'Content-Type': 'multipart/form-data' } })
+      toast.success(`${config.title.slice(0, -1)} uploaded`)
+      setForm({ title: '', file: null })
+      e.target.reset()
+      load()
+    } catch (err) {
+      const detail = err.response?.data?.[config.fileField]?.[0] || err.response?.data?.error
+      toast.error(detail || 'Upload failed')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const remove = async (item) => {
+    if (!window.confirm(`Delete "${item.title}"?`)) return
+    try {
+      await api.delete(`${config.endpoint}${item.id}/`)
+      toast.success('Deleted')
+      load()
+    } catch (err) {
+      toast.error('Delete failed')
+    }
+  }
+
+  return (
+    <div className="admin-root admin-fade">
+      <AdminStyles />
+      <AdminPageHeader
+        title={config.title}
+        sub={config.sub}
+        btn={<button className="admin-btn admin-btn-ghost" onClick={load}><i className="fas fa-sync-alt" /> Refresh</button>}
+      />
+
+      <div className="admin-card">
+        <AdminSectionHeader title={`Upload ${isGallery ? 'Photo' : 'Video'}`} />
+        <form onSubmit={upload} style={{ padding: 22, display: 'grid', gap: 14 }}>
+          <div className="admin-row-grid-2">
+            <div>
+              <label style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 13 }}>Title</label>
+              <input
+                className="admin-input"
+                value={form.title}
+                onChange={e => setForm(p => ({ ...p, title: e.target.value }))}
+                placeholder={isGallery ? 'Event photo title' : 'Vlog title'}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 13 }}>
+                {isGallery ? 'Photo' : 'Video'}
+              </label>
+              <input
+                className="admin-input"
+                type="file"
+                accept={config.accept}
+                onChange={e => setForm(p => ({ ...p, file: e.target.files?.[0] || null }))}
+              />
+            </div>
+          </div>
+          <div>
+            <button className="admin-btn admin-btn-primary" disabled={saving}>
+              <i className={`fas ${saving ? 'fa-spinner fa-spin' : 'fa-upload'}`} />
+              {saving ? 'Uploading...' : config.button}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div className="admin-card">
+        <AdminSectionHeader title={config.title} count={items.length} />
+        {loading ? <AdminSpin /> : items.length === 0 ? (
+          <AdminEmpty msg={config.empty} icon={config.icon} />
+        ) : (
+          <div style={{
+            padding: 18,
+            display: 'grid',
+            gridTemplateColumns: isGallery ? 'repeat(auto-fill, minmax(220px, 1fr))' : 'repeat(auto-fill, minmax(min(100%, 300px), 380px))',
+            justifyContent: isGallery ? 'stretch' : 'start',
+            gap: 16
+          }}>
+            {items.map(item => (
+              <div key={item.id} style={{ border: `1px solid ${T.border}`, borderRadius: 8, overflow: 'hidden', background: '#fff', width: '100%' }}>
+                {isGallery ? (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewItem(item)}
+                    style={{ border: 0, padding: 0, width: '100%', display: 'block', cursor: 'zoom-in', background: T.white }}
+                    title="View photo"
+                  >
+                    <img src={item.image} alt={item.title} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', display: 'block', background: T.white }} />
+                  </button>
+                ) : (
+                  <div style={{
+                    width: '100%',
+                    aspectRatio: '16 / 9',
+                    background: '#101827',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    overflow: 'hidden'
+                  }}>
+                    <video
+                      src={item.video}
+                      controls
+                      preload="metadata"
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'contain',
+                        display: 'block',
+                        background: '#101827'
+                      }}
+                    />
+                  </div>
+                )}
+                <div style={{ padding: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</div>
+                    <div style={{ fontSize: 11, color: T.slate }}>
+                      {item.created_at ? new Date(item.created_at).toLocaleDateString('en-IN') : ''}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexShrink: 0, marginLeft: 'auto' }}>
+                    {isGallery && (
+                      <button className="admin-btn admin-btn-ghost admin-btn-sm" onClick={() => setPreviewItem(item)}>
+                        <i className="fas fa-eye" /> View
+                      </button>
+                    )}
+                    <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => remove(item)}>
+                      <i className="fas fa-trash" /> Delete
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {isGallery && previewItem && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 2500,
+            background: 'rgba(15,27,45,.82)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 18,
+            backdropFilter: 'blur(4px)'
+          }}
+          onClick={e => e.target === e.currentTarget && setPreviewItem(null)}
+        >
+          <div style={{ width: 'min(100%, 1100px)', maxHeight: '92vh', display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr)', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, color: 'white' }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 16 }}>{previewItem.title}</div>
+                <div style={{ fontSize: 12, color: 'rgba(255,255,255,.65)' }}>
+                  {previewItem.created_at ? new Date(previewItem.created_at).toLocaleDateString('en-IN') : ''}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewItem(null)}
+                style={{ width: 36, height: 36, borderRadius: 8, border: 0, background: 'rgba(255,255,255,.14)', color: 'white', cursor: 'pointer' }}
+                title="Close"
+              >
+                <i className="fas fa-times" />
+              </button>
+            </div>
+            <div style={{ minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <img
+                src={previewItem.image}
+                alt={previewItem.title}
+                style={{
+                  maxWidth: '100%',
+                  maxHeight: 'calc(92vh - 58px)',
+                  width: 'auto',
+                  height: 'auto',
+                  objectFit: 'contain',
+                  borderRadius: 8,
+                  background: '#fff',
+                  boxShadow: '0 18px 60px rgba(0,0,0,.35)'
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function AdminGallery() {
+  return <AdminMediaManager type="gallery" />
+}
+
+export function AdminVlogs() {
+  return <AdminMediaManager type="vlogs" />
+}
+
+export function AdminNews() {
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [form, setForm] = useState({ title: '', message: '', image: null })
+  const [previewItem, setPreviewItem] = useState(null)
+
+  const load = async () => {
+    setLoading(true)
+    try {
+      const r = await api.get('/news/')
+      setItems(r.data.results || r.data || [])
+    } catch (err) {
+      toast.error('Failed to load news')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { load() }, [])
+
+  const publish = async (e) => {
+    e.preventDefault()
+    if (!form.title.trim()) return toast.error('Title is required')
+    if (!form.message.trim()) return toast.error('Message is required')
+
+    const data = new FormData()
+    data.append('title', form.title.trim())
+    data.append('message', form.message.trim())
+    if (form.image) data.append('image', form.image)
+
+    setSaving(true)
+    try {
+      await api.post('/news/', data, { headers: { 'Content-Type': 'multipart/form-data' } })
+      toast.success('News published')
+      setForm({ title: '', message: '', image: null })
+      e.target.reset()
+      load()
+    } catch (err) {
+      const detail = err.response?.data?.image?.[0] || err.response?.data?.message?.[0] || err.response?.data?.error
+      toast.error(detail || 'Publish failed')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const remove = async (item) => {
+    if (!window.confirm(`Delete "${item.title}"?`)) return
+    try {
+      await api.delete(`/news/${item.id}/`)
+      toast.success('Deleted')
+      load()
+    } catch (err) {
+      toast.error('Delete failed')
+    }
+  }
+
+  return (
+    <div className="admin-root admin-fade">
+      <AdminStyles />
+      <AdminPageHeader
+        title="News"
+        sub="Post news updates that appear in the mobile app"
+        btn={<button className="admin-btn admin-btn-ghost" onClick={load}><i className="fas fa-sync-alt" /> Refresh</button>}
+      />
+
+      <div className="admin-card">
+        <AdminSectionHeader title="Publish News" />
+        <form onSubmit={publish} style={{ padding: 22, display: 'grid', gap: 14 }}>
+          <div className="admin-row-grid-2">
+            <div>
+              <label style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 13 }}>Title</label>
+              <input
+                className="admin-input"
+                value={form.title}
+                onChange={e => setForm(p => ({ ...p, title: e.target.value }))}
+                placeholder="News title"
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 13 }}>Image (optional)</label>
+              <input
+                className="admin-input"
+                type="file"
+                accept="image/*"
+                onChange={e => setForm(p => ({ ...p, image: e.target.files?.[0] || null }))}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 13 }}>Message</label>
+            <textarea
+              className="admin-input"
+              value={form.message}
+              onChange={e => setForm(p => ({ ...p, message: e.target.value }))}
+              placeholder="Write the news update shown in mobile app"
+              rows={5}
+              style={{ resize: 'vertical', minHeight: 120 }}
+            />
+          </div>
+
+          <div>
+            <button className="admin-btn admin-btn-primary" disabled={saving}>
+              <i className={`fas ${saving ? 'fa-spinner fa-spin' : 'fa-paper-plane'}`} />
+              {saving ? 'Publishing...' : 'Publish News'}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div className="admin-card">
+        <AdminSectionHeader title="Published News" count={items.length} />
+        {loading ? <AdminSpin /> : items.length === 0 ? (
+          <AdminEmpty msg="No news posted yet" icon="fa-newspaper" />
+        ) : (
+          <div style={{ padding: 18, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
+            {items.map(item => (
+              <div key={item.id} style={{ border: `1px solid ${T.border}`, borderRadius: 8, overflow: 'hidden', background: '#fff' }}>
+                {item.image && (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewItem(item)}
+                    style={{ border: 0, padding: 0, width: '100%', display: 'block', cursor: 'zoom-in', background: T.white }}
+                    title="View image"
+                  >
+                    <img src={item.image} alt={item.title} style={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', display: 'block', background: T.white }} />
+                  </button>
+                )}
+                <div style={{ padding: 14 }}>
+                  <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 6 }}>{item.title}</div>
+                  <div style={{ fontSize: 12, color: T.slate, marginBottom: 10 }}>
+                    {item.created_at ? new Date(item.created_at).toLocaleDateString('en-IN') : ''}
+                  </div>
+                  <p style={{ margin: 0, color: T.navyMid, fontSize: 13, lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>
+                    {item.message}
+                  </p>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
+                    {item.image && (
+                      <button className="admin-btn admin-btn-ghost admin-btn-sm" onClick={() => setPreviewItem(item)}>
+                        <i className="fas fa-eye" /> View
+                      </button>
+                    )}
+                    <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => remove(item)}>
+                      <i className="fas fa-trash" /> Delete
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {previewItem?.image && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 2500,
+            background: 'rgba(15,27,45,.82)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 18,
+            backdropFilter: 'blur(4px)'
+          }}
+          onClick={e => e.target === e.currentTarget && setPreviewItem(null)}
+        >
+          <div style={{ width: 'min(100%, 1000px)', maxHeight: '92vh', display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr)', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, color: 'white' }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 16 }}>{previewItem.title}</div>
+                <div style={{ fontSize: 12, color: 'rgba(255,255,255,.65)' }}>
+                  {previewItem.created_at ? new Date(previewItem.created_at).toLocaleDateString('en-IN') : ''}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewItem(null)}
+                style={{ width: 36, height: 36, borderRadius: 8, border: 0, background: 'rgba(255,255,255,.14)', color: 'white', cursor: 'pointer' }}
+                title="Close"
+              >
+                <i className="fas fa-times" />
+              </button>
+            </div>
+            <div style={{ minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <img
+                src={previewItem.image}
+                alt={previewItem.title}
+                style={{
+                  maxWidth: '100%',
+                  maxHeight: 'calc(92vh - 58px)',
+                  width: 'auto',
+                  height: 'auto',
+                  objectFit: 'contain',
+                  borderRadius: 8,
+                  background: '#fff',
+                  boxShadow: '0 18px 60px rgba(0,0,0,.35)'
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function AdminCalendar() {
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const today = new Date()
+  const [viewDate, setViewDate] = useState(new Date(today.getFullYear(), today.getMonth(), 1))
+  const [selectedDate, setSelectedDate] = useState(today.toISOString().slice(0, 10))
+  const [form, setForm] = useState({
+    event_name: '',
+    event_date: today.toISOString().slice(0, 10),
+    event_time: '',
+    message: '',
+  })
+
+  const load = async () => {
+    setLoading(true)
+    try {
+      const r = await api.get('/calendar-events/')
+      setItems(r.data.results || r.data || [])
+    } catch (err) {
+      toast.error('Failed to load calendar events')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { load() }, [])
+
+  const pad = (n) => String(n).padStart(2, '0')
+  const toDateKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  const monthLabel = viewDate.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
+  const monthStart = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1)
+  const monthEnd = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0)
+  const leading = monthStart.getDay()
+  const calendarDays = []
+
+  for (let i = 0; i < leading; i++) calendarDays.push(null)
+  for (let d = 1; d <= monthEnd.getDate(); d++) {
+    calendarDays.push(new Date(viewDate.getFullYear(), viewDate.getMonth(), d))
+  }
+  while (calendarDays.length % 7 !== 0) calendarDays.push(null)
+
+  const eventsByDate = items.reduce((acc, item) => {
+    acc[item.event_date] = acc[item.event_date] || []
+    acc[item.event_date].push(item)
+    return acc
+  }, {})
+
+  const selectedEvents = eventsByDate[selectedDate] || []
+  const upcomingEvents = [...items].sort((a, b) => `${a.event_date}T${a.event_time}`.localeCompare(`${b.event_date}T${b.event_time}`))
+
+  const pickDate = (date) => {
+    const key = toDateKey(date)
+    setSelectedDate(key)
+    setForm(p => ({ ...p, event_date: key }))
+  }
+
+  const moveMonth = (delta) => {
+    setViewDate(prev => new Date(prev.getFullYear(), prev.getMonth() + delta, 1))
+  }
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (!form.event_name.trim()) return toast.error('Event name is required')
+    if (!form.event_date) return toast.error('Date is required')
+    if (!form.event_time) return toast.error('Time is required')
+    if (!form.message.trim()) return toast.error('Message is required')
+
+    setSaving(true)
+    try {
+      const normalizedTime = form.event_time.length === 5 ? `${form.event_time}:00` : form.event_time
+      await api.post('/calendar-events/', {
+        event_name: form.event_name.trim(),
+        event_date: form.event_date,
+        event_time: normalizedTime,
+        message: form.message.trim(),
+      })
+      toast.success('Event posted')
+      setForm({ event_name: '', event_date: selectedDate, event_time: '', message: '' })
+      load()
+    } catch (err) {
+      const data = err.response?.data
+      const detail =
+        data?.event_name?.[0] ||
+        data?.event_date?.[0] ||
+        data?.event_time?.[0] ||
+        data?.message?.[0] ||
+        data?.detail ||
+        data?.error ||
+        (data && typeof data === 'object' ? Object.values(data).flat().join(', ') : '')
+      toast.error(detail || 'Event post failed')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const remove = async (item) => {
+    if (!window.confirm(`Delete "${item.event_name}"?`)) return
+    try {
+      await api.delete(`/calendar-events/${item.id}/`)
+      toast.success('Deleted')
+      load()
+    } catch (err) {
+      toast.error('Delete failed')
+    }
+  }
+
+  const formatDate = (value) => value ? new Date(`${value}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : ''
+  const formatTime = (value) => value ? new Date(`2026-01-01T${value}`).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : ''
+
+  return (
+    <div className="admin-root admin-fade">
+      <AdminStyles />
+      <AdminPageHeader
+        title="Calendar"
+        sub="Create upcoming events that appear in the mobile calendar"
+        btn={<button className="admin-btn admin-btn-ghost" onClick={load}><i className="fas fa-sync-alt" /> Refresh</button>}
+      />
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(320px, .65fr)', gap: 22, alignItems: 'start' }}>
+        <div className="admin-card" style={{ overflow: 'hidden' }}>
+          <div style={{ padding: 22, background: `linear-gradient(135deg, ${T.navy}, ${T.navyLight})`, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div>
+              <div style={{ fontSize: 12, opacity: .72, fontWeight: 700, textTransform: 'uppercase', letterSpacing: .8 }}>Monthly Planner</div>
+              <h4 style={{ margin: '5px 0 0', fontSize: 25 }}>{monthLabel}</h4>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="admin-btn admin-btn-ghost admin-btn-sm" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.25)' }} onClick={() => moveMonth(-1)}><i className="fas fa-chevron-left" /></button>
+              <button className="admin-btn admin-btn-ghost admin-btn-sm" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.25)' }} onClick={() => setViewDate(new Date(today.getFullYear(), today.getMonth(), 1))}>Today</button>
+              <button className="admin-btn admin-btn-ghost admin-btn-sm" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.25)' }} onClick={() => moveMonth(1)}><i className="fas fa-chevron-right" /></button>
+            </div>
+          </div>
+
+          <div style={{ padding: 18 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 8, marginBottom: 8 }}>
+              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                <div key={day} style={{ textAlign: 'center', color: T.slate, fontSize: 12, fontWeight: 800 }}>{day}</div>
+              ))}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 8 }}>
+              {calendarDays.map((date, index) => {
+                const key = date ? toDateKey(date) : `blank-${index}`
+                const isSelected = date && key === selectedDate
+                const isToday = date && key === today.toISOString().slice(0, 10)
+                const dayEvents = date ? (eventsByDate[key] || []) : []
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={!date}
+                    onClick={() => date && pickDate(date)}
+                    style={{
+                      minHeight: 92,
+                      borderRadius: 8,
+                      border: isSelected ? `2px solid ${T.amber}` : `1px solid ${T.border}`,
+                      background: !date ? 'transparent' : isSelected ? '#fff8ea' : '#fff',
+                      padding: 9,
+                      textAlign: 'left',
+                      cursor: date ? 'pointer' : 'default',
+                      boxShadow: isSelected ? '0 8px 24px rgba(244,169,64,.18)' : 'none',
+                    }}
+                  >
+                    {date && (
+                      <>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                          <span style={{ fontWeight: 900, color: isToday ? T.rose : T.navy }}>{date.getDate()}</span>
+                          {dayEvents.length > 0 && <span style={{ width: 8, height: 8, borderRadius: 6, background: T.teal }} />}
+                        </div>
+                        <div style={{ display: 'grid', gap: 4 }}>
+                          {dayEvents.slice(0, 2).map(event => (
+                            <span key={event.id} style={{ display: 'block', background: '#eef8f7', color: '#17645f', borderRadius: 6, padding: '3px 6px', fontSize: 10.5, fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {event.event_name}
+                            </span>
+                          ))}
+                          {dayEvents.length > 2 && <span style={{ fontSize: 10.5, color: T.slate, fontWeight: 700 }}>+{dayEvents.length - 2} more</span>}
+                        </div>
+                      </>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="admin-card">
+          <AdminSectionHeader title="Add Event" count={selectedEvents.length} />
+          <form onSubmit={submit} style={{ padding: 22, display: 'grid', gap: 14 }}>
+            <div style={{ padding: 14, borderRadius: 8, background: '#f8fafc', border: `1px solid ${T.border}` }}>
+              <div style={{ color: T.slate, fontSize: 12, fontWeight: 700 }}>Selected date</div>
+              <div style={{ fontSize: 18, fontWeight: 900, marginTop: 2 }}>{formatDate(selectedDate)}</div>
+            </div>
+            <div>
+              <label style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 13 }}>Event Name</label>
+              <input className="admin-input" value={form.event_name} onChange={e => setForm(p => ({ ...p, event_name: e.target.value }))} placeholder="Workshop, orientation, demo day..." />
+            </div>
+            <div className="admin-row-grid-2">
+              <div>
+                <label style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 13 }}>Date</label>
+                <input className="admin-input" type="date" value={form.event_date} onChange={e => { setSelectedDate(e.target.value); setForm(p => ({ ...p, event_date: e.target.value })) }} />
+              </div>
+              <div>
+                <label style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 13 }}>Time</label>
+                <input className="admin-input" type="time" value={form.event_time} onChange={e => setForm(p => ({ ...p, event_time: e.target.value }))} />
+              </div>
+            </div>
+            <div>
+              <label style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 13 }}>Message / Description</label>
+              <textarea className="admin-input" rows={5} value={form.message} onChange={e => setForm(p => ({ ...p, message: e.target.value }))} placeholder="Add the details students should see in the mobile app" style={{ resize: 'vertical', minHeight: 118 }} />
+            </div>
+            <button className="admin-btn admin-btn-primary" disabled={saving}>
+              <i className={`fas ${saving ? 'fa-spinner fa-spin' : 'fa-calendar-plus'}`} />
+              {saving ? 'Posting...' : 'Post Event'}
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div className="admin-card">
+        <AdminSectionHeader title="Posted Events" count={items.length} />
+        {loading ? <AdminSpin /> : items.length === 0 ? (
+          <AdminEmpty msg="No calendar events posted yet" icon="fa-calendar-alt" />
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Event Name</th>
+                  <th>Date</th>
+                  <th>Time</th>
+                  <th>Message</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {upcomingEvents.map((item, index) => (
+                  <tr key={item.id}>
+                    <td style={{ color: T.slate, fontSize: 12 }}>{index + 1}</td>
+                    <td style={{ fontWeight: 800 }}>{item.event_name}</td>
+                    <td>{formatDate(item.event_date)}</td>
+                    <td>{formatTime(item.event_time)}</td>
+                    <td style={{ maxWidth: 420, whiteSpace: 'normal', lineHeight: 1.55 }}>{item.message}</td>
+                    <td>
+                      <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => remove(item)}>
+                        <i className="fas fa-trash" /> Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function AdminReferrals() {
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  const load = async () => {
+    setLoading(true)
+    try {
+      const r = await api.get('/referrals/')
+      setItems(r.data.results || r.data || [])
+    } catch (err) {
+      toast.error('Failed to load referrals')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { load() }, [])
+
+  const remove = async (item) => {
+    if (!window.confirm(`Delete referral from "${item.name}"?`)) return
+    try {
+      await api.delete(`/referrals/${item.id}/`)
+      toast.success('Deleted')
+      load()
+    } catch (err) {
+      toast.error('Delete failed')
+    }
+  }
+
+  return (
+    <div className="admin-root admin-fade">
+      <AdminStyles />
+      <AdminPageHeader
+        title="Referrals"
+        sub="View referral contacts submitted from the mobile app"
+        btn={<button className="admin-btn admin-btn-ghost" onClick={load}><i className="fas fa-sync-alt" /> Refresh</button>}
+      />
+
+      <div className="admin-card">
+        <AdminSectionHeader title="Referral Submissions" count={items.length} />
+        {loading ? <AdminSpin /> : items.length === 0 ? (
+          <AdminEmpty msg="No referrals submitted yet" icon="fa-user-plus" />
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Name</th>
+                  <th>Mobile Number</th>
+                  <th>Submitted At</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item, index) => (
+                  <tr key={item.id}>
+                    <td style={{ color: T.slate, fontSize: 12 }}>{index + 1}</td>
+                    <td style={{ fontWeight: 700 }}>{item.name}</td>
+                    <td>{item.mobile}</td>
+                    <td style={{ fontSize: 12, color: T.slate }}>
+                      {item.created_at ? new Date(item.created_at).toLocaleString('en-IN') : ''}
+                    </td>
+                    <td>
+                      <button className="admin-btn admin-btn-danger admin-btn-sm" onClick={() => remove(item)}>
+                        <i className="fas fa-trash" /> Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

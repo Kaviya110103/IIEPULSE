@@ -3323,7 +3323,8 @@ export function AddQuestions() {
 
 
 export function UploadQuiz() {
-  const [form, setForm] = useState({ title: '', description: '', batch_id: '', duration_minutes: 30, passing_marks: 35, difficulty: 'medium' })
+  const defaultQuizForm = { title: '', description: '', category: '', batch_id: 'practice_all', duration_minutes: 30, passing_marks: 35, start_date: '', end_date: '', difficulty: 'medium', shuffle_questions: true, shuffle_options: false, number_of_questions: 0 }
+  const [form, setForm] = useState(defaultQuizForm)
   const [file, setFile] = useState(null)
   const [batches, setBatches] = useState([])
   const [saving, setSaving] = useState(false)
@@ -3332,16 +3333,20 @@ export function UploadQuiz() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!form.title || !form.batch_id || !file) { toast.error('Please fill all required fields'); return }
+    if (!form.title || !file) { toast.error('Quiz title and CSV file are required'); return }
     setSaving(true)
     try {
       const fd = new FormData()
-      fd.append('title', form.title); fd.append('description', form.description); fd.append('batch', form.batch_id)
+      fd.append('title', form.title); fd.append('description', form.description)
+      fd.append('assignment_scope', form.batch_id === 'practice_all' ? 'practice_all' : 'batch')
+      if (form.batch_id && form.batch_id !== 'practice_all') fd.append('batch', form.batch_id)
       fd.append('duration_minutes', form.duration_minutes); fd.append('passing_marks', form.passing_marks); fd.append('difficulty', form.difficulty)
+      fd.append('category', form.category); fd.append('start_date', form.start_date); fd.append('end_date', form.end_date)
+      fd.append('shuffle_questions', form.shuffle_questions); fd.append('shuffle_options', form.shuffle_options); fd.append('number_of_questions', form.number_of_questions)
       fd.append('source_file', file)
       await api.post('/quiz/upload/', fd)
       toast.success('Quiz uploaded successfully!')
-      setForm({ title: '', description: '', batch_id: '', duration_minutes: 30, passing_marks: 35, difficulty: 'medium' })
+      setForm(defaultQuizForm)
       setFile(null)
     } catch (err) { toast.error(err.response?.data?.error || 'Upload failed') }
     finally { setSaving(false) }
@@ -3356,12 +3361,21 @@ export function UploadQuiz() {
           <form onSubmit={handleSubmit}>
             <div className="employee-fg"><label className="employee-label">Quiz Title *</label><input className="employee-input" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} required /></div>
             <div className="employee-fg"><label className="employee-label">Description</label><textarea className="employee-input" rows={2} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></div>
-            <div className="employee-fg"><label className="employee-label">Select Batch *</label><select className="employee-select" value={form.batch_id} onChange={e => setForm({ ...form, batch_id: e.target.value })} required><option value="">-- Select Batch --</option>{batches.map(b => <option key={b.id} value={b.id}>{b.batch_number}</option>)}</select></div>
+            <div className="employee-fg"><label className="employee-label">Category</label><input className="employee-input" value={form.category} onChange={e => setForm({ ...form, category: e.target.value })} placeholder="Aptitude, Technical, Grammar..." /></div>
+            <div className="employee-fg"><label className="employee-label">Quiz Audience</label><select className="employee-select" value={form.batch_id} onChange={e => setForm({ ...form, batch_id: e.target.value })}><option value="practice_all">Practice Test - All Students</option>{batches.map(b => <option key={b.id} value={b.id}>{b.batch_number}</option>)}</select><small className="employee-hint">Practice Test - All Students appears in mobile Home Practice Test for public users and every student. Selecting a batch shows it only for that batch's students.</small></div>
             <div className="employee-row-grid-2">
               <div className="employee-fg"><label className="employee-label">Duration (minutes)</label><input type="number" className="employee-input" value={form.duration_minutes} onChange={e => setForm({ ...form, duration_minutes: parseInt(e.target.value) })} /></div>
               <div className="employee-fg"><label className="employee-label">Passing Marks (%)</label><input type="number" className="employee-input" value={form.passing_marks} onChange={e => setForm({ ...form, passing_marks: parseInt(e.target.value) })} /></div>
             </div>
-            <div className="employee-fg"><label className="employee-label">Quiz File (Excel/CSV) *</label><input type="file" className="employee-input" style={{ padding: 7 }} onChange={e => setFile(e.target.files[0])} accept=".csv,.xlsx,.xls" required /><small className="employee-hint">Upload CSV or Excel file with columns: Question, Option_1, Option_2, Option_3, Option_4, Correct Answer</small></div>
+            <div className="employee-row-grid-2">
+              <div className="employee-fg"><label className="employee-label">Start Date</label><input type="datetime-local" className="employee-input" value={form.start_date} onChange={e => setForm({ ...form, start_date: e.target.value })} /></div>
+              <div className="employee-fg"><label className="employee-label">End Date</label><input type="datetime-local" className="employee-input" value={form.end_date} onChange={e => setForm({ ...form, end_date: e.target.value })} /></div>
+            </div>
+            <div className="employee-row-grid-2">
+              <div className="employee-fg"><label className="employee-label">Number of Questions</label><input type="number" min="0" className="employee-input" value={form.number_of_questions} onChange={e => setForm({ ...form, number_of_questions: parseInt(e.target.value) || 0 })} /><small className="employee-hint">0 means use full uploaded pool.</small></div>
+              <div className="employee-fg"><label className="employee-label">Randomization</label><label className="employee-hint"><input type="checkbox" checked={form.shuffle_questions} onChange={e => setForm({ ...form, shuffle_questions: e.target.checked })} /> Shuffle Questions</label><br /><label className="employee-hint"><input type="checkbox" checked={form.shuffle_options} onChange={e => setForm({ ...form, shuffle_options: e.target.checked })} /> Shuffle Options</label></div>
+            </div>
+            <div className="employee-fg"><label className="employee-label">Quiz File (CSV) *</label><input type="file" className="employee-input" style={{ padding: 7 }} onChange={e => setFile(e.target.files[0])} accept=".csv" required /><small className="employee-hint">Required columns: Question, OptionA, OptionB, OptionC, OptionD, CorrectAnswer</small></div>
             <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 8 }}>
               <button type="submit" className="employee-btn employee-btn-primary" disabled={saving}><i className={`fas ${saving ? 'fa-spinner fa-spin' : 'fa-upload'}`} /> {saving ? 'Uploading...' : 'Upload Quiz'}</button>
             </div>
@@ -3488,7 +3502,7 @@ export function ManageQuizzes() {
 
 
 
-export function StaffQuizResults() {
+function LegacyStaffQuizResults() {
   const [results, setResults] = useState([])
   const [loading, setLoading] = useState(false)  // Changed to false initially
   const [error, setError] = useState(null)
@@ -3716,6 +3730,104 @@ export function StaffQuizResults() {
   )
 }
 
+
+export function StaffQuizResults() {
+  const [loading, setLoading] = useState(true)
+  const [analytics, setAnalytics] = useState([])
+  const [results, setResults] = useState([])
+  const [quizzes, setQuizzes] = useState([])
+  const [filters, setFilters] = useState({ quiz: '', candidate: '', date_from: '', date_to: '', status: '' })
+
+  const query = () => {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([key, value]) => { if (value) params.append(key, value) })
+    return params.toString()
+  }
+
+  const loadResults = async () => {
+    setLoading(true)
+    try {
+      const qs = query()
+      const { data } = await api.get(`/quiz/results-dashboard/${qs ? `?${qs}` : ''}`)
+      setAnalytics(data.analytics || [])
+      setResults(data.results || [])
+      setQuizzes(data.quizzes || [])
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to load quiz results')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { loadResults() }, [])
+
+  const exportResults = (format) => {
+    const qs = query()
+    window.open(`/api/quiz/results-export/${format}/${qs ? `?${qs}` : ''}`, '_blank')
+  }
+
+  return (
+    <div className="employee-root">
+      <Styles />
+      <PH title="Quiz Management" sub="Quiz-wise analytics and candidate results" />
+
+      <div className="employee-card" style={{ marginBottom: 18 }}>
+        <SH title="Quiz Results" count={results.length} />
+        <div className="employee-row-grid-2" style={{ padding: 18 }}>
+          <div className="employee-fg"><label className="employee-label">Quiz</label><select className="employee-select" value={filters.quiz} onChange={e => setFilters({ ...filters, quiz: e.target.value })}><option value="">All Quizzes</option>{quizzes.map(q => <option key={q.id} value={q.id}>{q.title}</option>)}</select></div>
+          <div className="employee-fg"><label className="employee-label">Candidate</label><input className="employee-input" value={filters.candidate} onChange={e => setFilters({ ...filters, candidate: e.target.value })} placeholder="Name, email, student ID" /></div>
+          <div className="employee-fg"><label className="employee-label">From</label><input type="date" className="employee-input" value={filters.date_from} onChange={e => setFilters({ ...filters, date_from: e.target.value })} /></div>
+          <div className="employee-fg"><label className="employee-label">To</label><input type="date" className="employee-input" value={filters.date_to} onChange={e => setFilters({ ...filters, date_to: e.target.value })} /></div>
+          <div className="employee-fg"><label className="employee-label">Status</label><select className="employee-select" value={filters.status} onChange={e => setFilters({ ...filters, status: e.target.value })}><option value="">All</option><option value="pass">Pass</option><option value="fail">Fail</option></select></div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}>
+            <button className="employee-btn employee-btn-primary" onClick={loadResults}>Apply</button>
+            <button className="employee-btn employee-btn-ghost" onClick={() => setFilters({ quiz: '', candidate: '', date_from: '', date_to: '', status: '' })}>Clear</button>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 8, padding: '0 18px 18px', justifyContent: 'flex-end' }}>
+          <button className="employee-btn employee-btn-sm employee-btn-ghost" onClick={() => exportResults('csv')}>Export CSV</button>
+          <button className="employee-btn employee-btn-sm employee-btn-ghost" onClick={() => exportResults('excel')}>Export Excel</button>
+          <button className="employee-btn employee-btn-sm employee-btn-ghost" onClick={() => exportResults('pdf')}>Export PDF</button>
+        </div>
+      </div>
+
+      <div className="employee-row-grid-2" style={{ marginBottom: 18 }}>
+        {analytics.map(a => (
+          <div key={a.quiz_id} className="employee-card" style={{ padding: 16 }}>
+            <h4 style={{ margin: '0 0 10px' }}>{a.quiz_title}</h4>
+            <div className="employee-hint">Candidates: {a.total_candidates} | Avg: {a.average_score}% | High: {a.highest_score}% | Low: {a.lowest_score}%</div>
+            <div style={{ marginTop: 8 }}><Badge text={`Pass ${a.pass_count}`} variant="success" /> <Badge text={`Fail ${a.fail_count}`} variant="danger" /></div>
+          </div>
+        ))}
+      </div>
+
+      <div className="employee-card">
+        <SH title="Candidate-wise Results" count={results.length} />
+        {loading ? <Spin /> : results.length === 0 ? <Empty msg="No quiz results found" icon="fa-chart-line" /> : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="employee-table">
+              <thead><tr><th>Candidate</th><th>Quiz</th><th>Score</th><th>Correct</th><th>Wrong</th><th>Attempted</th><th>Percentage</th><th>Status</th><th>Submitted</th><th>Details</th></tr></thead>
+              <tbody>{results.map(r => (
+                <tr key={r.id}>
+                  <td><strong>{r.student_name}</strong><br /><small>{r.student_id}</small></td>
+                  <td>{r.quiz_title}</td>
+                  <td>{r.score}/{r.total_marks}</td>
+                  <td>{r.correct_count}</td>
+                  <td>{r.wrong_count}</td>
+                  <td>{r.attempted_count}/{r.total_questions}</td>
+                  <td><Badge text={`${r.percentage}%`} variant={r.status === 'Pass' ? 'success' : 'danger'} /></td>
+                  <td>{r.status}</td>
+                  <td>{r.submitted_at ? new Date(r.submitted_at).toLocaleString() : '-'}</td>
+                  <td><button className="employee-btn employee-btn-sm employee-btn-ghost" onClick={() => window.open(`/api/quiz/result/${r.id}/`, '_blank')}>View</button></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
 
 // ══════════════════════════════════════════════════════════════════════════════
 // BRANCH ANNOUNCEMENTS — counselor-created announcements for this branch
