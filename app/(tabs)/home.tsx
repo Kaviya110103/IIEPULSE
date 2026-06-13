@@ -7,13 +7,9 @@ import {
 } from "@expo-google-fonts/poppins";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
-  Animated,
-  Image,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -22,6 +18,7 @@ import {
   View,
 } from "react-native";
 import api from "@/services/api";
+import CustomBottomNav from "./CustomBottomNav";
 
 type StudentData = {
   first_name?: string;
@@ -33,19 +30,24 @@ type StudentData = {
   assigned_staff_name?: string;
 };
 
-type AnnouncementItem = {
-  id: number;
-  title: string;
-  message: string;
-  created_at?: string;
-};
-
 type DashboardData = {
   student?: StudentData;
   attendance_percentage?: number;
   total_classes?: number;
   present_classes?: number;
-  announcements?: AnnouncementItem[];
+  sessions_completed?: number;
+  total_sessions?: number;
+};
+
+type SessionItem = {
+  id: number;
+  session_number: number;
+  title: string;
+  topics?: string | null;
+  staff_completed: boolean;
+  student_status: "not_started" | "pending" | "completed" | "doubt";
+  completed_date?: string | null;
+  student_confirmed_at?: string | null;
 };
 
 export default function Home() {
@@ -54,9 +56,7 @@ export default function Home() {
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
-
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const slideAnim = useRef(new Animated.Value(-250)).current;
+  const [sessions, setSessions] = useState<SessionItem[]>([]);
 
   const [fontsLoaded] = useFonts({
     Poppins_400Regular,
@@ -66,17 +66,33 @@ export default function Home() {
   });
 
   useEffect(() => {
-    loadHomeData();
+    loadOverviewData();
   }, []);
 
-  const loadHomeData = async () => {
+  const loadOverviewData = async () => {
     try {
       setErrorMsg("");
-      const response = await api.get("/dashboard/student/");
-      setDashboard(response.data);
+      const dashboardResponse = await api.get("/dashboard/student/");
+      setDashboard(dashboardResponse.data);
+
+      try {
+        const sessionResponse = await api.get("sessions/student/");
+        const sessionData = sessionResponse.data;
+        const list = Array.isArray(sessionData)
+          ? sessionData
+          : Array.isArray(sessionData?.results)
+          ? sessionData.results
+          : [];
+        setSessions(list);
+      } catch (sessionError) {
+        console.log("OVERVIEW SESSION LOAD ERROR:", sessionError);
+        setSessions([]);
+      }
     } catch (error: any) {
       setErrorMsg(
-        error?.response?.data?.error || "Failed to load student dashboard"
+        error?.response?.data?.error ||
+          error?.response?.data?.detail ||
+          "Failed to load overview"
       );
     } finally {
       setLoading(false);
@@ -86,43 +102,47 @@ export default function Home() {
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await loadHomeData();
+    await loadOverviewData();
   };
 
-  const toggleSidebar = () => {
-    Animated.timing(slideAnim, {
-      toValue: sidebarOpen ? -250 : 0,
-      duration: 300,
-      useNativeDriver: true,
-    }).start();
-    setSidebarOpen(!sidebarOpen);
-  };
+  const sortedSessions = useMemo(
+    () =>
+      [...sessions].sort(
+        (a, b) => Number(a.session_number || 0) - Number(b.session_number || 0)
+      ),
+    [sessions]
+  );
 
-  const student = dashboard?.student;
-  const studentName =
-    `${student?.first_name || ""} ${student?.last_name || ""}`.trim() || "Student";
-  const courseName = student?.course || "Not assigned";
-  const attendancePercentage = dashboard?.attendance_percentage ?? 0;
-  const presentClasses = dashboard?.present_classes ?? 0;
-  const totalClasses = dashboard?.total_classes ?? 0;
+  const previousClass = useMemo(() => {
+    const finished = sortedSessions.filter(
+      (session) =>
+        session.staff_completed ||
+        session.student_status === "completed" ||
+        session.student_status === "pending" ||
+        session.student_status === "doubt"
+    );
+    return finished[finished.length - 1] || null;
+  }, [sortedSessions]);
 
-  const handleDoubtPress = () => {
-    Alert.alert("Success", "Your message has been sent!", [
-      {
-        text: "OK",
-        onPress: () =>
-          Alert.alert("Still have doubt?", "We are here to help you!"),
-      },
-    ]);
-  };
+  const upcomingClass = useMemo(() => {
+    if (!sortedSessions.length) return null;
+    const next = sortedSessions.find(
+      (session) =>
+        !session.staff_completed &&
+        session.student_status !== "completed" &&
+        session.student_status !== "pending" &&
+        session.student_status !== "doubt"
+    );
+    return next || null;
+  }, [sortedSessions]);
 
   if (!fontsLoaded) return null;
 
   if (loading) {
     return (
       <View style={styles.centerScreen}>
-        <ActivityIndicator size="large" color="#7B1FA2" />
-        <Text style={styles.helperText}>Loading home...</Text>
+        <ActivityIndicator size="large" color="#A855F7" />
+        <Text style={styles.helperText}>Loading overview...</Text>
       </View>
     );
   }
@@ -131,612 +151,562 @@ export default function Home() {
     return (
       <View style={styles.centerScreen}>
         <Text style={styles.errorText}>{errorMsg}</Text>
-        <TouchableOpacity style={styles.retryButton} onPress={loadHomeData}>
+        <TouchableOpacity style={styles.retryButton} onPress={loadOverviewData}>
           <Text style={styles.retryText}>Retry</Text>
         </TouchableOpacity>
       </View>
     );
   }
 
+  const student = dashboard?.student;
+  const studentName =
+    `${student?.first_name || ""} ${student?.last_name || ""}`.trim() ||
+    "Student";
+  const courseName = student?.course || "Course not assigned";
+  const batchNumber = student?.assigned_batch_number || "Not assigned";
+  const mentorName = student?.assigned_staff_name || "Not assigned";
+  const attendancePercentage = clampPercent(dashboard?.attendance_percentage);
+  const presentClasses = dashboard?.present_classes ?? 0;
+  const totalClasses = dashboard?.total_classes ?? 0;
+  const completedSessions =
+    dashboard?.sessions_completed ??
+    sortedSessions.filter((session) => session.student_status === "completed")
+      .length;
+  const totalSessions = dashboard?.total_sessions ?? sortedSessions.length;
+
   return (
     <View style={styles.container}>
-      {sidebarOpen && (
-        <TouchableOpacity style={styles.overlay} onPress={toggleSidebar} />
-      )}
-
-      <Animated.View
-        style={[styles.sidebar, { transform: [{ translateX: slideAnim }] }]}
-      >
-        <Text style={styles.sidebarTitle}>Menu</Text>
-
-        <Pressable
-          style={styles.sideItem}
-          onPress={() => {
-            toggleSidebar();
-            router.push("/announcement");
-          }}
-        >
-          <Ionicons name="megaphone-outline" size={22} />
-          <Text style={styles.sideText}>Announcements</Text>
-        </Pressable>
-
-        <Pressable
-          style={styles.sideItem}
-          onPress={() => {
-            toggleSidebar();
-            router.push("/leaveapply");
-          }}
-        >
-          <Ionicons name="calendar-outline" size={22} />
-          <Text style={styles.sideText}>Leave</Text>
-        </Pressable>
-
-        <Pressable
-          style={styles.sideItem}
-          onPress={() => {
-            toggleSidebar();
-            router.push("/leavehistory");
-          }}
-        >
-          <Ionicons name="reader-outline" size={22} />
-          <Text style={styles.sideText}>Leave History</Text>
-        </Pressable>
-
-        <Pressable
-          style={styles.sideItem}
-          onPress={() => {
-            toggleSidebar();
-            router.push("/support");
-          }}
-        >
-          <Ionicons name="help-buoy-outline" size={22} />
-          <Text style={styles.sideText}>Support</Text>
-        </Pressable>
-
-        <Pressable
-          style={styles.sideItem}
-          onPress={() => {
-            toggleSidebar();
-            router.push("/attendance");
-          }}
-        >
-          <Ionicons name="time-outline" size={22} />
-          <Text style={styles.sideText}>Attendance</Text>
-        </Pressable>
-
-        <Pressable
-          style={styles.sideItem}
-          onPress={() => {
-            toggleSidebar();
-            router.push("/profile");
-          }}
-        >
-          <Ionicons name="person-outline" size={22} />
-          <Text style={styles.sideText}>Profile</Text>
-        </Pressable>
-
-        <Pressable
-          style={styles.sideItem}
-          onPress={() => {
-            toggleSidebar();
-            router.push("/logsheet");
-          }}
-        >
-          <Ionicons name="document-text-outline" size={22} />
-          <Text style={styles.sideText}>Log Sheet</Text>
-        </Pressable>
-
-        <Pressable
-          style={[styles.sideItem, { marginTop: 20 }]}
-          onPress={() =>
-            Alert.alert("Logout", "Are you sure you want to logout?", [
-              { text: "Cancel", style: "cancel" },
-              {
-                text: "Yes",
-                onPress: () => {
-                  toggleSidebar();
-                  router.push("/modal");
-                },
-              },
-            ])
-          }
-        >
-          <Ionicons name="log-out-outline" size={22} color="red" />
-          <Text style={[styles.sideText, { color: "red" }]}>Logout</Text>
-        </Pressable>
-      </Animated.View>
-
       <ScrollView
         showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor="#A855F7"
+          />
         }
       >
-        <View style={styles.header}>
-          <Pressable onPress={toggleSidebar}>
-            <Ionicons name="menu-outline" size={30} />
-          </Pressable>
-
-          <Text style={styles.greeting}>Hallo, {studentName}</Text>
-
-          <View style={styles.iconCircle}>
-            <Ionicons name="notifications-outline" size={22} color="#000" />
-          </View>
-        </View>
-
-        <View style={styles.promoCard}>
-          <View style={{ width: "60%" }}>
-            <Text style={styles.promoTitle}>IIE Special Discount !</Text>
-            <Text style={styles.promoText}>
-              Discover new offers for the courses with special discount
-            </Text>
-            <Pressable style={styles.exploreBtn}>
-              <Text style={styles.exploreText}>Explore</Text>
-            </Pressable>
-          </View>
-
-          <Image
-            source={{ uri: "https://i.pravatar.cc/150?img=30" }}
-            style={styles.promoImage}
-          />
-        </View>
-
-        <Text style={styles.sectionTitle}>Course Enrolled</Text>
-
-        <View style={styles.courseCard}>
-          <Text style={styles.courseTitle}>{courseName}</Text>
-          <Text style={styles.batchText}>
-            {student?.assigned_batch_number
-              ? `Batch ${student.assigned_batch_number}`
-              : "Batch not assigned"}
-          </Text>
-
-          <View style={styles.mentorRow}>
-            <Image
-              source={{ uri: "https://i.pravatar.cc/100" }}
-              style={styles.mentorImg}
-            />
-            <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={styles.mentorName}>
-                {student?.assigned_staff_name || "Not assigned"}
-              </Text>
-              <Text style={styles.mentorRole}>Mentor</Text>
+        <View style={styles.hero}>
+          <View style={styles.heroTop}>
+            <View style={styles.heroIcon}>
+              <Ionicons name="analytics-outline" size={22} color="#FFFFFF" />
             </View>
-
-            <View style={styles.dateBox}>
-              <Ionicons name="person-outline" size={16} />
-              <Text style={styles.dateText}>
-                ID: {student?.student_id || "N/A"}
-              </Text>
+            <View style={styles.heroCopy}>
+              <Text style={styles.kicker}>Student Overview</Text>
+              <Text style={styles.heroTitle}>Hello, {studentName}</Text>
             </View>
           </View>
 
-          <Text style={styles.progressText}>
-            In progress ({attendancePercentage}%)
-          </Text>
+          <View style={styles.heroDivider} />
 
-          <View style={styles.progressBg}>
+          <View style={styles.courseRow}>
+            <View style={styles.courseIcon}>
+              <Ionicons name="school-outline" size={24} color="#2E1065" />
+            </View>
+            <View style={styles.courseTextBlock}>
+              <Text style={styles.courseLabel}>Course Enrolled</Text>
+              <Text style={styles.courseTitle}>{courseName}</Text>
+            </View>
+          </View>
+
+          <View style={styles.statsGrid}>
+            <InfoTile label="Batch" value={batchNumber} icon="layers-outline" />
+            <InfoTile label="Mentor" value={mentorName} icon="person-outline" />
+          </View>
+        </View>
+
+        <View style={styles.progressPanel}>
+          <View style={styles.progressHeader}>
+            <View>
+              <Text style={styles.panelKicker}>Attendance Progress</Text>
+              <Text style={styles.progressTitle}>{attendancePercentage}%</Text>
+            </View>
+            <View style={styles.progressBadge}>
+              <Ionicons name="trending-up-outline" size={16} color="#6D28D9" />
+              <Text style={styles.progressBadgeText}>
+                {presentClasses}/{totalClasses}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.progressTrack}>
             <View
               style={[
                 styles.progressFill,
-                { width: `${Math.min(attendancePercentage, 100)}%` },
+                { width: `${attendancePercentage}%` },
               ]}
             />
           </View>
+          <Text style={styles.progressHint}>
+            Classes attended from your assigned batch schedule.
+          </Text>
+        </View>
 
-          <View style={styles.monthBox}>
-            <Ionicons name="time-outline" size={16} />
-            <Text style={styles.monthText}>
-              {presentClasses}/{totalClasses} Classes Attended
-            </Text>
+        <View style={styles.sessionSummaryRow}>
+          <View style={styles.sessionMiniCard}>
+            <Text style={styles.sessionMiniNumber}>{completedSessions}</Text>
+            <Text style={styles.sessionMiniText}>Completed</Text>
+          </View>
+          <View style={styles.sessionMiniCard}>
+            <Text style={styles.sessionMiniNumber}>{totalSessions}</Text>
+            <Text style={styles.sessionMiniText}>Total Sessions</Text>
           </View>
         </View>
 
-        <View style={styles.lockHeader}>
-          <Text style={styles.sectionTitle}>Log Sheet</Text>
-          <Pressable onPress={() => router.push("/logsheet")}>
-            <Text style={styles.viewAll}>View All</Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.lockCard}>
-          {[{ title: "Empathy map", date: "01 Oct 2025" }].map((item, index) => (
-            <View key={index} style={styles.lockRow}>
-              <View>
-                <Text style={styles.lockTitle}>{item.title}</Text>
-                <Text style={styles.lockDate}>{item.date}</Text>
-              </View>
-
-              <Pressable onPress={handleDoubtPress} style={styles.checkRow}>
-                <Text style={styles.doubtText}>have a doubt</Text>
-                <Ionicons
-                  name="help-circle-outline"
-                  size={20}
-                  color="#7B1FA2"
-                />
-              </Pressable>
+        <View style={styles.timelinePanel}>
+          <View style={styles.timelineHeader}>
+            <View>
+              <Text style={styles.panelKicker}>Session Sheet</Text>
+              <Text style={styles.sectionTitle}>Class Timeline</Text>
             </View>
-          ))}
-        </View>
-
-        <View style={styles.classCard}>
-          <Text style={styles.classHeader}>Upcoming Class</Text>
-
-          <View style={styles.classRow}>
-            <View style={{ marginLeft: 0 }}>
-              <Text style={styles.classTitle}>{courseName} - Next Session</Text>
-              <Text style={styles.classTime}>
-                Today • 2:00 PM • Batch {student?.assigned_batch_number || "N/A"}
-              </Text>
-            </View>
+            <TouchableOpacity
+              style={styles.logsheetButton}
+              onPress={() => router.push("/logsheet" as any)}
+            >
+              <Text style={styles.logsheetButtonText}>View All</Text>
+              <Ionicons name="arrow-forward" size={15} color="#FFFFFF" />
+            </TouchableOpacity>
           </View>
 
-          <Pressable onPress={handleDoubtPress} style={styles.checkRow}>
-            <Text style={styles.doubtText}>have a doubt</Text>
-            <Ionicons name="help-circle-outline" size={20} color="#7B1FA2" />
-          </Pressable>
+          <SessionCard
+            variant="upcoming"
+            label="Upcoming Class"
+            session={upcomingClass}
+            fallbackTitle="No upcoming session"
+            fallbackText="Your next topic will appear after the session sheet is updated."
+          />
 
-          <View style={styles.divider} />
-
-          <Text style={styles.classHeader}>Previous Class</Text>
-          <View style={styles.classRow}>
-            <Ionicons name="checkmark-circle-outline" size={24} color="green" />
-            <View style={{ marginLeft: 10 }}>
-              <Text style={styles.classTitle}>
-                {courseName} - Previous Session
-              </Text>
-              <Text style={styles.classTime}>
-                Yesterday • Present Classes: {presentClasses}
-              </Text>
-            </View>
-          </View>
+          <SessionCard
+            variant="previous"
+            label="Previous Class"
+            session={previousClass}
+            fallbackTitle="No previous class yet"
+            fallbackText="Completed class topics will show here from the session sheet."
+          />
         </View>
-
-        <View style={{ height: 90 }} />
       </ScrollView>
 
-      <View style={styles.bottomTab}>
-        <Pressable
-          onPress={() => router.push("/home")}
-          style={{ alignItems: "center" }}
-        >
-          <Ionicons name="home-outline" size={24} color="white" />
-          <Text style={styles.navText}>Home</Text>
-        </Pressable>
+      <CustomBottomNav />
+    </View>
+  );
+}
 
-        <Pressable
-          onPress={() => router.push("/attendance")}
-          style={{ alignItems: "center" }}
-        >
-          <Ionicons name="calendar-outline" size={24} color="white" />
-          <Text style={styles.navText}>Attendance</Text>
-        </Pressable>
+function InfoTile({
+  label,
+  value,
+  icon,
+}: {
+  label: string;
+  value: string;
+  icon: keyof typeof Ionicons.glyphMap;
+}) {
+  return (
+    <View style={styles.infoTile}>
+      <Ionicons name={icon} size={17} color="#C4B5FD" />
+      <Text style={styles.infoLabel}>{label}</Text>
+      <Text style={styles.infoValue} numberOfLines={2}>
+        {value}
+      </Text>
+    </View>
+  );
+}
 
-        <Pressable
-          onPress={() => router.push("/logsheet")}
-          style={{ alignItems: "center" }}
-        >
-          <Ionicons name="document-text-outline" size={24} color="white" />
-          <Text style={styles.navText}>Logsheet</Text>
-        </Pressable>
+function SessionCard({
+  label,
+  session,
+  variant,
+  fallbackTitle,
+  fallbackText,
+}: {
+  label: string;
+  session: SessionItem | null;
+  variant: "previous" | "upcoming";
+  fallbackTitle: string;
+  fallbackText: string;
+}) {
+  const isUpcoming = variant === "upcoming";
+  const title = session ? getSessionTitle(session) : fallbackTitle;
+  const topics = session ? cleanTopics(session.topics) : fallbackText;
+  const dateText = session
+    ? formatSessionDate(session.completed_date || session.student_confirmed_at)
+    : "Waiting for update";
 
-        <Pressable
-          onPress={() => router.push("/profile")}
-          style={{ alignItems: "center" }}
-        >
-          <Ionicons name="person-outline" size={24} color="white" />
-          <Text style={styles.navText}>Profile</Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => router.push("/quizzes")}
-          style={{ alignItems: "center" }}
-        >
-          <Ionicons name="school-outline" size={24} color="white" />
-          <Text style={styles.navText}>Quizzes</Text>
-        </Pressable>
+  return (
+    <View style={styles.sessionCard}>
+      <View
+        style={[
+          styles.timelineDot,
+          isUpcoming ? styles.timelineDotUpcoming : styles.timelineDotPrevious,
+        ]}
+      >
+        <Ionicons
+          name={isUpcoming ? "radio-button-on" : "checkmark-circle"}
+          size={18}
+          color={isUpcoming ? "#FDE68A" : "#86EFAC"}
+        />
+      </View>
+      <View style={styles.sessionBody}>
+        <View style={styles.sessionTopLine}>
+          <Text style={styles.sessionLabel}>{label}</Text>
+          <Text style={styles.sessionDate}>{dateText}</Text>
+        </View>
+        <Text style={styles.sessionTitle}>{title}</Text>
+        <View style={styles.topicBox}>
+          <Ionicons name="book-outline" size={15} color="#A78BFA" />
+          <Text style={styles.topicText}>{topics}</Text>
+        </View>
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F5F5F7" },
+function clampPercent(value?: number) {
+  const parsed = Number(value || 0);
+  return Math.max(0, Math.min(Math.round(parsed), 100));
+}
 
+function getSessionTitle(session: SessionItem) {
+  const title = session.title?.trim() || "Session";
+  if (title.toLowerCase().startsWith("session")) return title;
+  return `Session ${session.session_number}: ${title}`;
+}
+
+function cleanTopics(topics?: string | null) {
+  const cleaned = (topics || "")
+    .replace(/\s+/g, " ")
+    .replace(/^[-:,\s]+/, "")
+    .trim();
+  if (!cleaned) return "Topics will be updated from the session sheet.";
+  return cleaned.length > 150 ? `${cleaned.slice(0, 147)}...` : cleaned;
+}
+
+function formatSessionDate(date?: string | null) {
+  if (!date) return "Session sheet";
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return "Session sheet";
+  return parsed.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+  });
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: "#15111F",
+  },
+  scrollContent: {
+    paddingTop: 46,
+    paddingHorizontal: 16,
+    paddingBottom: 112,
+  },
   centerScreen: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#F5F5F7",
+    backgroundColor: "#15111F",
     padding: 24,
   },
   helperText: {
     marginTop: 12,
-    color: "#6B7280",
+    color: "#E9D5FF",
     fontFamily: "Poppins_400Regular",
   },
   errorText: {
-    color: "#DC2626",
+    color: "#FCA5A5",
     fontFamily: "Poppins_600SemiBold",
     textAlign: "center",
   },
   retryButton: {
     marginTop: 16,
-    backgroundColor: "#7B1FA2",
+    backgroundColor: "#7C3AED",
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 10,
   },
   retryText: {
-    color: "#fff",
+    color: "#FFFFFF",
     fontFamily: "Poppins_700Bold",
   },
-
-  sidebar: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 250,
-    backgroundColor: "#FFFFFF",
-    paddingTop: 60,
-    paddingHorizontal: 20,
+  hero: {
+    backgroundColor: "#5523D2",
+    borderRadius: 28,
+    padding: 18,
+    shadowColor: "#5523D2",
+    shadowOpacity: 0.34,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 10 },
     elevation: 10,
-    zIndex: 20,
   },
-  overlay: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: "rgba(0,0,0,0.3)",
-    zIndex: 10,
-  },
-  sidebarTitle: {
-    fontSize: 22,
-    fontFamily: "Poppins_700Bold",
-    marginBottom: 25,
-  },
-  sideItem: {
+  heroTop: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 12,
-    gap: 15,
   },
-  sideText: {
-    fontSize: 16,
-    fontFamily: "Poppins_500Medium",
-  },
-
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingTop: 45,
-    paddingHorizontal: 25,
-    paddingBottom: 25,
+  heroIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: "rgba(255,255,255,0.15)",
     alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
   },
-  greeting: {
-    fontSize: 24,
-    fontFamily: "Poppins_700Bold",
+  heroCopy: {
     flex: 1,
-    textAlign: "center",
-    marginHorizontal: 10,
+    marginLeft: 12,
   },
-  iconCircle: {
-    backgroundColor: "#fff",
-    padding: 12,
-    borderRadius: 50,
-    elevation: 3,
+  kicker: {
+    color: "#DDD6FE",
+    fontSize: 11,
+    fontFamily: "Poppins_700Bold",
+    textTransform: "uppercase",
   },
-
-  promoCard: {
-    backgroundColor: "#FEE4E6",
-    margin: 20,
-    borderRadius: 24,
-    padding: 20,
+  heroTitle: {
+    color: "#FFFFFF",
+    fontSize: 24,
+    lineHeight: 31,
+    fontFamily: "Poppins_700Bold",
+  },
+  heroDivider: {
+    height: 1,
+    backgroundColor: "rgba(255,255,255,0.18)",
+    marginVertical: 16,
+  },
+  courseRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    elevation: 2,
-  },
-  promoTitle: {
-    fontSize: 20,
-    fontFamily: "Poppins_700Bold",
-  },
-  promoText: {
-    fontSize: 14,
-    fontFamily: "Poppins_400Regular",
-    marginVertical: 8,
-  },
-  exploreBtn: {
-    backgroundColor: "#7B1FA2",
-    paddingVertical: 10,
-    borderRadius: 25,
     alignItems: "center",
-    marginTop: 15,
-    width: 130,
   },
-  exploreText: {
-    color: "#fff",
-    fontFamily: "Poppins_500Medium",
-    fontSize: 14,
-  },
-  promoImage: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-  },
-
-  sectionTitle: {
-    fontSize: 19,
-    fontFamily: "Poppins_700Bold",
-    marginHorizontal: 22,
-    marginTop: 15,
-  },
-  courseCard: {
-    backgroundColor: "#fff",
-    margin: 20,
-    padding: 20,
+  courseIcon: {
+    width: 50,
+    height: 50,
     borderRadius: 18,
-    elevation: 2,
+    backgroundColor: "#F5F3FF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  courseTextBlock: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  courseLabel: {
+    color: "#C4B5FD",
+    fontSize: 12,
+    fontFamily: "Poppins_600SemiBold",
   },
   courseTitle: {
-    fontSize: 18,
+    color: "#FFFFFF",
+    fontSize: 17,
+    lineHeight: 23,
     fontFamily: "Poppins_700Bold",
   },
-  batchText: {
-    color: "#777",
-    fontSize: 14,
-    fontFamily: "Poppins_400Regular",
-    marginBottom: 12,
-  },
-  mentorRow: {
+  statsGrid: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 5,
+    gap: 10,
+    marginTop: 16,
   },
-  mentorImg: {
-    width: 45,
-    height: 45,
-    borderRadius: 22,
-  },
-  mentorName: {
-    fontFamily: "Poppins_600SemiBold",
-    fontSize: 15,
-  },
-  mentorRole: {
-    fontFamily: "Poppins_400Regular",
-    fontSize: 13,
-    color: "#777",
-  },
-  dateBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  dateText: {
-    fontSize: 14,
-    fontFamily: "Poppins_400Regular",
-  },
-  progressText: {
-    fontFamily: "Poppins_500Medium",
-    marginVertical: 10,
-    fontSize: 14,
-  },
-  progressBg: {
-    height: 12,
-    backgroundColor: "#eee",
-    borderRadius: 10,
-    marginTop: 5,
-  },
-  progressFill: {
-    height: 12,
-    backgroundColor: "#7B1FA2",
-    borderRadius: 12,
-  },
-  monthBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 12,
-  },
-  monthText: {
-    fontSize: 14,
-    fontFamily: "Poppins_400Regular",
-  },
-
-  lockHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginHorizontal: 22,
-    alignItems: "center",
-  },
-  viewAll: {
-    color: "#7B1FA2",
-    fontSize: 14,
-    fontFamily: "Poppins_500Medium",
-  },
-  lockCard: {
-    backgroundColor: "#fff",
-    margin: 20,
+  infoTile: {
+    flex: 1,
+    minHeight: 94,
     borderRadius: 18,
-    padding: 20,
-    elevation: 2,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    padding: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.14)",
   },
-  lockRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 20,
-  },
-  lockTitle: {
-    fontSize: 15,
+  infoLabel: {
+    color: "#C4B5FD",
+    fontSize: 11,
     fontFamily: "Poppins_600SemiBold",
+    marginTop: 8,
   },
-  lockDate: {
-    fontSize: 13,
-    color: "#777",
-    fontFamily: "Poppins_400Regular",
-  },
-  checkRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  doubtText: {
-    fontSize: 13,
-    fontFamily: "Poppins_400Regular",
-    color: "#777",
-  },
-
-  classCard: {
-    backgroundColor: "#fff",
-    marginHorizontal: 20,
-    marginBottom: 30,
-    borderRadius: 18,
-    padding: 20,
-    elevation: 2,
-  },
-  classHeader: {
-    fontSize: 16,
+  infoValue: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    lineHeight: 19,
     fontFamily: "Poppins_700Bold",
-    marginBottom: 10,
-  },
-  classRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 15,
-  },
-  classTitle: {
-    fontSize: 15,
-    fontFamily: "Poppins_600SemiBold",
-  },
-  classTime: {
-    fontSize: 13,
-    color: "#777",
-    fontFamily: "Poppins_400Regular",
     marginTop: 2,
   },
-  divider: {
-    height: 1,
-    backgroundColor: "#eee",
-    marginVertical: 15,
+  progressPanel: {
+    backgroundColor: "#211A31",
+    borderRadius: 24,
+    padding: 18,
+    marginTop: 18,
+    borderWidth: 1,
+    borderColor: "#33264A",
   },
-
-  bottomTab: {
-    backgroundColor: "#7B1FA2",
+  progressHeader: {
     flexDirection: "row",
-    justifyContent: "space-around",
-    paddingVertical: 18,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    alignItems: "center",
+    justifyContent: "space-between",
   },
-  navText: {
-    color: "white",
+  panelKicker: {
+    color: "#A78BFA",
+    fontSize: 11,
+    fontFamily: "Poppins_700Bold",
+    textTransform: "uppercase",
+  },
+  progressTitle: {
+    color: "#FFFFFF",
+    fontSize: 34,
+    lineHeight: 42,
+    fontFamily: "Poppins_700Bold",
+  },
+  progressBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#F5F3FF",
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  progressBadgeText: {
+    color: "#4C1D95",
     fontSize: 12,
-    marginTop: 3,
-    textAlign: "center",
+    fontFamily: "Poppins_700Bold",
+  },
+  progressTrack: {
+    height: 13,
+    borderRadius: 999,
+    backgroundColor: "#3B3052",
+    overflow: "hidden",
+    marginTop: 16,
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 999,
+    backgroundColor: "#A855F7",
+  },
+  progressHint: {
+    color: "#C4B5FD",
+    fontSize: 12,
+    lineHeight: 18,
+    fontFamily: "Poppins_400Regular",
+    marginTop: 11,
+  },
+  sessionSummaryRow: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 14,
+  },
+  sessionMiniCard: {
+    flex: 1,
+    backgroundColor: "#1F1830",
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: "#33264A",
+  },
+  sessionMiniNumber: {
+    color: "#FFFFFF",
+    fontSize: 27,
+    lineHeight: 34,
+    fontFamily: "Poppins_700Bold",
+  },
+  sessionMiniText: {
+    color: "#C4B5FD",
+    fontSize: 12,
+    fontFamily: "Poppins_600SemiBold",
+  },
+  timelinePanel: {
+    backgroundColor: "#1B1528",
+    borderRadius: 26,
+    padding: 16,
+    marginTop: 18,
+    borderWidth: 1,
+    borderColor: "#33264A",
+  },
+  timelineHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  sectionTitle: {
+    color: "#FFFFFF",
+    fontSize: 22,
+    lineHeight: 29,
+    fontFamily: "Poppins_700Bold",
+  },
+  logsheetButton: {
+    minHeight: 38,
+    borderRadius: 14,
+    backgroundColor: "#6D28D9",
+    paddingHorizontal: 13,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  logsheetButtonText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontFamily: "Poppins_700Bold",
+  },
+  sessionCard: {
+    flexDirection: "row",
+    backgroundColor: "#211A31",
+    borderRadius: 22,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: "#352750",
+    marginTop: 11,
+  },
+  timelineDot: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+  },
+  timelineDotUpcoming: {
+    backgroundColor: "rgba(253,230,138,0.14)",
+  },
+  timelineDotPrevious: {
+    backgroundColor: "rgba(134,239,172,0.13)",
+  },
+  sessionBody: {
+    flex: 1,
+    minWidth: 0,
+  },
+  sessionTopLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  sessionLabel: {
+    color: "#A78BFA",
+    fontSize: 11,
+    fontFamily: "Poppins_700Bold",
+    textTransform: "uppercase",
+  },
+  sessionDate: {
+    color: "#DDD6FE",
+    fontSize: 11,
+    fontFamily: "Poppins_600SemiBold",
+  },
+  sessionTitle: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    lineHeight: 22,
+    fontFamily: "Poppins_700Bold",
+    marginTop: 5,
+  },
+  topicBox: {
+    flexDirection: "row",
+    gap: 8,
+    backgroundColor: "#171222",
+    borderRadius: 15,
+    padding: 11,
+    marginTop: 10,
+  },
+  topicText: {
+    flex: 1,
+    color: "#DDD6FE",
+    fontSize: 12,
+    lineHeight: 18,
     fontFamily: "Poppins_400Regular",
   },
 });

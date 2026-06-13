@@ -1,73 +1,87 @@
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
-import { useRouter } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useRef, useState } from "react";
-import { loginUser } from "@/services/api";
+import { loginGuest, loginUser } from "@/services/api";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import {
   Animated,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   StyleSheet,
   TextInput,
+  TouchableOpacity,
   View,
 } from "react-native";
 
+const appLogo = require("../../assets/images/logo-transparent.png");
+
 export default function LoginForm() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [showSplash, setShowSplash] = useState(true);
+  const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [loading, setLoading] = useState(false);
-
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    setShowPassword(false);
+    const timer = setTimeout(() => {
+      setShowSplash(false);
+    }, 2000);
+
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
     Animated.timing(fadeAnim, {
       toValue: 1,
-      duration: 800,
-      useNativeDriver: true,
+      duration: 700,
+      useNativeDriver: Platform.OS !== "web",
     }).start();
   }, [fadeAnim]);
+
+  if (showSplash) {
+    return (
+      <View style={styles.splashScreen}>
+        <Image source={appLogo} style={styles.splashLogo} resizeMode="contain" />
+      </View>
+    );
+  }
 
   const handleLogin = async () => {
     setErrorMsg("");
 
-    const username = email.trim().toLowerCase();
+    const username = loginId.trim();
     const cleanPassword = password.trim();
 
     if (!username || !cleanPassword) {
-      setErrorMsg("Please enter both Email and Password.");
-      return;
-    }
-
-    if (!username.includes("@") || !username.includes(".")) {
-      setErrorMsg("Please enter a valid Email address.");
+      setErrorMsg("Please enter Username / Email and Password.");
       return;
     }
 
     setLoading(true);
 
     try {
-      console.log("LOGIN SCREEN USING HELPER");
+      const publicResult = await loginGuest(username, cleanPassword);
+
+      if (publicResult.success) {
+        router.replace("/welcome" as any);
+        return;
+      }
 
       const result = await loginUser({
-        username,
+        username: username.toLowerCase(),
         password: cleanPassword,
         user_type: "student",
       });
 
       if (!result.success) {
-        console.log("LOGIN FAILED:", result);
-        setErrorMsg(result.error || "Login failed");
+        setErrorMsg(result.error || "Invalid username/email or password.");
         return;
       }
 
@@ -77,12 +91,8 @@ export default function LoginForm() {
       await AsyncStorage.setItem("student_pk", String(user.student_pk || ""));
       await AsyncStorage.setItem("student_name", user.name || "");
 
-      router.replace("/home");
+      router.replace("/welcome" as any);
     } catch (error: any) {
-      console.log("LOGIN ERROR STATUS:", error?.response?.status);
-      console.log("LOGIN ERROR DATA:", error?.response?.data);
-      console.log("LOGIN ERROR MESSAGE:", error?.message);
-
       setErrorMsg(
         error?.response?.data?.error ||
           error?.response?.data?.detail ||
@@ -100,9 +110,11 @@ export default function LoginForm() {
         style={styles.keyboard}
       >
         <Animated.View style={[styles.formCard, { opacity: fadeAnim }]}>
-          <Ionicons name="lock-closed-outline" size={48} color="#800080" />
+          <View style={styles.iconCircle}>
+            <Ionicons name="lock-closed-outline" size={38} color="#5523D2" />
+          </View>
 
-          <ThemedText style={styles.loginText}>
+          <ThemedText style={styles.titleText}>
             {loading ? "Signing in..." : "Login"}
           </ThemedText>
 
@@ -111,13 +123,13 @@ export default function LoginForm() {
           </ThemedText>
 
           <View style={styles.inputWrapper}>
-            <Ionicons name="mail-outline" size={18} color="#800080" />
+            <Ionicons name="person-outline" size={18} color="#5523D2" />
             <TextInput
               style={styles.input}
-              placeholder="Email"
+              placeholder="Username / Email"
               placeholderTextColor="#9CA3AF"
-              value={email}
-              onChangeText={setEmail}
+              value={loginId}
+              onChangeText={setLoginId}
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
@@ -126,7 +138,7 @@ export default function LoginForm() {
           </View>
 
           <View style={styles.inputWrapper}>
-            <Ionicons name="lock-closed-outline" size={18} color="#800080" />
+            <Ionicons name="lock-closed-outline" size={18} color="#5523D2" />
             <TextInput
               style={styles.input}
               placeholder="Password"
@@ -142,7 +154,7 @@ export default function LoginForm() {
               <Ionicons
                 name={showPassword ? "eye-off-outline" : "eye-outline"}
                 size={20}
-                color="#800080"
+                color="#5523D2"
               />
             </Pressable>
           </View>
@@ -163,6 +175,16 @@ export default function LoginForm() {
               </ThemedText>
             </View>
           </Pressable>
+
+          <TouchableOpacity
+            onPress={() => router.push("/register" as any)}
+            disabled={loading}
+            style={styles.registerLink}
+          >
+            <ThemedText style={styles.registerText}>
+              New user? Register here
+            </ThemedText>
+          </TouchableOpacity>
         </Animated.View>
       </KeyboardAvoidingView>
     </ThemedView>
@@ -170,43 +192,78 @@ export default function LoginForm() {
 }
 
 const styles = StyleSheet.create({
+  splashScreen: {
+    flex: 1,
+    backgroundColor: "#5523D2",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 30,
+  },
+  splashLogo: {
+    width: "92%",
+    maxWidth: 360,
+    height: 230,
+  },
   container: {
     flex: 1,
     backgroundColor: "#F5F3FF",
     justifyContent: "center",
     alignItems: "center",
-    padding: 20,
+    padding: 18,
   },
   keyboard: {
     width: "100%",
     justifyContent: "center",
   },
   formCard: {
+    width: "100%",
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
+    borderRadius: 24,
     padding: 24,
-    shadowColor: "#000",
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
+    borderWidth: 1,
+    borderColor: "#E9D5FF",
+    shadowColor: "#5523D2",
+    shadowOpacity: 0.16,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 9 },
     elevation: 6,
     alignItems: "center",
+  },
+  iconCircle: {
+    width: 66,
+    height: 66,
+    borderRadius: 22,
+    backgroundColor: "#F5F3FF",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#E9D5FF",
+  },
+  titleText: {
+    color: "#111827",
+    fontSize: 24,
+    fontWeight: "800",
+    marginTop: 16,
+    marginBottom: 6,
+    textAlign: "center",
   },
   subTitle: {
     fontSize: 13,
     color: "#6B7280",
     marginBottom: 24,
+    textAlign: "center",
   },
   inputWrapper: {
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: "#E9D5FF",
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
     marginBottom: 14,
     width: "100%",
-    backgroundColor: "#F9FAFB",
+    backgroundColor: "#F6F3FF",
   },
   input: {
     flex: 1,
@@ -227,29 +284,32 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   loginBtn: {
-    backgroundColor: "#800080",
+    backgroundColor: "#5523D2",
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
     gap: 8,
     paddingVertical: 14,
-    borderRadius: 16,
-    shadowColor: "#800080",
-    shadowOpacity: 0.4,
+    borderRadius: 14,
+    shadowColor: "#5523D2",
+    shadowOpacity: 0.35,
     shadowRadius: 8,
     elevation: 6,
   },
   loginBtnDisabled: {
     opacity: 0.7,
   },
-  loginText: {
+  buttonText: {
     color: "#FFFFFF",
     fontSize: 15,
     fontWeight: "700",
   },
-  buttonText: {
-    color: "#FFFFFF",
-    fontSize: 15,
+  registerLink: {
+    marginTop: 18,
+  },
+  registerText: {
+    color: "#5523D2",
+    fontSize: 14,
     fontWeight: "700",
   },
 });

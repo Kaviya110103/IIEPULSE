@@ -45,14 +45,6 @@ export default function TrainerCard() {
           </TouchableOpacity>
         </View>
 
-        {/* Back Button */}
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => router.push("/(tabs)/home")}
-        >
-          <Text style={styles.backBtnText}> Back to Home</Text>
-        </TouchableOpacity>
-
       </View>
     </View>
   );
@@ -71,7 +63,7 @@ const styles = StyleSheet.create({
     fontSize: 26,
     fontWeight: "bold",
     marginBottom: 20,
-    color: "#800080",
+    color: "#5523D2",
   },
 
   card: {
@@ -85,7 +77,7 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
     borderLeftWidth: 6,
-    borderLeftColor: "#800080",
+    borderLeftColor: "#5523D2",
     alignItems: "center",
   },
 
@@ -109,7 +101,7 @@ const styles = StyleSheet.create({
   },
 
   viewBtn: {
-    backgroundColor: "#800080",
+    backgroundColor: "#5523D2",
     paddingVertical: 8,
     paddingHorizontal: 18,
     borderRadius: 8,
@@ -124,7 +116,7 @@ const styles = StyleSheet.create({
 
   backBtn: {
     marginTop: 20,
-    backgroundColor: "#800080",
+    backgroundColor: "#5523D2",
     paddingVertical: 10,
     paddingHorizontal: 25,
     borderRadius: 10,

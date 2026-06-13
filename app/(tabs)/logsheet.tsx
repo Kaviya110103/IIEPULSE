@@ -15,6 +15,7 @@ import {
   Pressable,
 } from "react-native";
 import api from "@/services/api";
+import CustomBottomNav from "./CustomBottomNav";
 
 type SessionItem = {
   id: number;
@@ -203,7 +204,7 @@ export default function LogsheetScreen() {
   if (loading) {
     return (
       <View style={styles.loaderWrap}>
-        <ActivityIndicator size="large" color="#4f46e5" />
+        <ActivityIndicator size="large" color="#5523D2" />
         <Text style={styles.loaderText}>Loading sessions...</Text>
       </View>
     );
@@ -250,7 +251,7 @@ export default function LogsheetScreen() {
             return (
               <View key={session.id} style={styles.card}>
                 <View style={styles.cardHeader}>
-                  <Ionicons name="book" size={22} color="#4f46e5" />
+                  <Ionicons name="book" size={22} color="#5523D2" />
                   <Text style={styles.sessionTitle}>
                     Session {session.session_number}: {session.title}
                   </Text>
@@ -335,13 +336,10 @@ export default function LogsheetScreen() {
           })
         )}
 
-        <Pressable style={styles.backBtnBottom} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={18} color="#fff" />
-          <Text style={styles.backText}>Back</Text>
-        </Pressable>
-
-        <View style={{ height: 30 }} />
+        <View style={{ height: 106 }} />
       </ScrollView>
+
+      <CustomBottomNav />
 
       <Modal
         visible={doubtModalVisible}
@@ -392,13 +390,13 @@ export default function LogsheetScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { backgroundColor: "#eef2ff", padding: 15 },
+  container: { backgroundColor: "#F6F3FF", padding: 15 },
 
   loaderWrap: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#eef2ff",
+    backgroundColor: "#F6F3FF",
   },
   loaderText: {
     marginTop: 12,
@@ -411,7 +409,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: "#4f46e5",
+    backgroundColor: "#5523D2",
     paddingVertical: 12,
     borderRadius: 25,
     width: "60%",
@@ -436,7 +434,7 @@ const styles = StyleSheet.create({
   profilePic: {
     width: 45,
     height: 45,
-    backgroundColor: "#d4d4d8",
+    backgroundColor: "#EDE9FE",
     borderRadius: 30,
     marginRight: 6,
   },
@@ -447,7 +445,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     marginTop: 20,
     marginBottom: 15,
-    color: "#1e1b4b",
+    color: "#2E1065",
   },
 
   emptyCard: {
@@ -479,7 +477,7 @@ const styles = StyleSheet.create({
     marginLeft: 10,
     flex: 1,
     flexWrap: "wrap",
-    color: "#1f2937",
+    color: "#111827",
   },
 
   badge: {
@@ -542,7 +540,7 @@ const styles = StyleSheet.create({
 
   completeBtn: {
     flex: 1,
-    backgroundColor: "#4f46e5",
+    backgroundColor: "#5523D2",
     padding: 12,
     borderRadius: 10,
     flexDirection: "row",
@@ -579,7 +577,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 20,
     fontWeight: "800",
-    color: "#1e1b4b",
+    color: "#2E1065",
     marginBottom: 6,
   },
   modalSubtitle: {
@@ -617,7 +615,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 10,
-    backgroundColor: "#4f46e5",
+    backgroundColor: "#5523D2",
   },
   sendBtnText: {
     color: "#fff",

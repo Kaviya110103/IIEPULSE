@@ -350,13 +350,6 @@ export default function Announcement() {
         </View>
       </View>
 
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={() => navigation.goBack()}
-      >
-        <Ionicons name="arrow-back" size={16} color="#fff" />
-        <Text style={styles.backButtonText}>Back</Text>
-      </TouchableOpacity>
     </ScrollView>
   );
 }
@@ -543,7 +536,7 @@ const styles = StyleSheet.create({
   },
 
   audienceBadge: {
-    backgroundColor: "#F9FAFB",
+    backgroundColor: "#F6F3FF",
     borderRadius: 14,
     padding: 16,
     borderLeftWidth: 4,

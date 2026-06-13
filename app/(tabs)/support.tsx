@@ -1,6 +1,5 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { router } from "expo-router";
+import api from "@/services/api";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -13,9 +12,6 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-
-const BASE_URL = "http://10.0.2.2:8000";
-const SUPPORT_URL = `${BASE_URL}/api/student-support/`;
 
 type SupportItem = {
   id: number;
@@ -39,22 +35,9 @@ export default function Support() {
 
   const loadSupportHistory = async () => {
     try {
-      const token = await AsyncStorage.getItem("access");
-
-      const res = await fetch(SUPPORT_URL, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      const data = await res.json();
+      const response = await api.get("student-support/");
+      const data = response.data;
       console.log("support history response:", data);
-
-      if (!res.ok) {
-        throw new Error(data?.detail || data?.error || "Failed to load support requests");
-      }
 
       if (Array.isArray(data)) {
         setSupportHistory(data);
@@ -83,25 +66,10 @@ export default function Support() {
       setSubmitting(true);
       setError("");
 
-      const token = await AsyncStorage.getItem("access");
-
-      const res = await fetch(SUPPORT_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          message: message.trim(),
-        }),
+      const response = await api.post("student-support/", {
+        message: message.trim(),
       });
-
-      const data = await res.json();
-      console.log("support submit response:", data);
-
-      if (!res.ok) {
-        throw new Error(data?.detail || data?.error || "Failed to send message");
-      }
+      console.log("support submit response:", response.data);
 
       setSubmitted(true);
       setMessage("");
@@ -120,16 +88,16 @@ export default function Support() {
   };
 
   const getStatusColor = (status: string) => {
-    if (status === "resolved") return "#2E7D32";
-    if (status === "in_progress") return "#EF6C00";
-    return "#6A0DAD";
+    if (status === "resolved") return "#16A34A";
+    if (status === "in_progress") return "#F97316";
+    return "#5523D2";
   };
 
   if (submitted) {
     return (
       <View style={styles.screen}>
         <View style={styles.successCard}>
-          <MaterialIcons name="check-circle" size={90} color="#6A0DAD" />
+          <MaterialIcons name="check-circle" size={90} color="#5523D2" />
 
           <Text style={styles.successTitle}>Message Sent!</Text>
 
@@ -146,11 +114,6 @@ export default function Support() {
             <Text style={styles.successPrimaryText}>Send Another Message</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => router.back()}>
-            <Text style={styles.successBackText}>
-              <MaterialIcons name="arrow-back" size={16} /> Back
-            </Text>
-          </TouchableOpacity>
         </View>
       </View>
     );
@@ -164,8 +127,13 @@ export default function Support() {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.card}>
           <View style={styles.titleRow}>
-            <MaterialIcons name="support-agent" size={28} color="#6A0DAD" />
-            <Text style={styles.heading}>Support</Text>
+            <View style={styles.titleIcon}>
+              <MaterialIcons name="support-agent" size={27} color="#FFFFFF" />
+            </View>
+            <View style={styles.titleTextBlock}>
+              <Text style={styles.kicker}>Help Desk</Text>
+              <Text style={styles.heading}>Support</Text>
+            </View>
           </View>
 
           <Text style={styles.subText}>
@@ -181,7 +149,7 @@ export default function Support() {
             <MaterialIcons
               name="message"
               size={22}
-              color={error ? "#E53935" : "#6A0DAD"}
+              color={error ? "#DC2626" : "#5523D2"}
             />
             <TextInput
               style={styles.textBox}
@@ -206,20 +174,13 @@ export default function Support() {
             <MaterialIcons
               name={submitting ? "hourglass-top" : "send"}
               size={20}
-              color="#fff"
+              color="#5523D2"
             />
             <Text style={styles.primaryText}>
               {submitting ? "Submitting..." : "Submit"}
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.secondaryBtn}
-            onPress={() => router.back()}
-          >
-            <MaterialIcons name="arrow-back" size={18} color="#6A0DAD" />
-            <Text style={styles.secondaryText}>Back</Text>
-          </TouchableOpacity>
         </View>
 
         <View style={styles.historyCard}>
@@ -227,7 +188,7 @@ export default function Support() {
 
           {loading ? (
             <View style={styles.loaderWrap}>
-              <ActivityIndicator size="small" color="#6A0DAD" />
+              <ActivityIndicator size="small" color="#5523D2" />
               <Text style={styles.loaderText}>Loading support history...</Text>
             </View>
           ) : supportHistory.length === 0 ? (
@@ -259,57 +220,80 @@ export default function Support() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#F0F4FF",
+    backgroundColor: "#F6F3FF",
   },
   scrollContent: {
-    padding: 20,
-    paddingTop: 40,
+    padding: 16,
+    paddingTop: 46,
     paddingBottom: 30,
   },
   card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 26,
-    elevation: 6,
+    backgroundColor: "#5523D2",
+    borderRadius: 28,
+    padding: 18,
+    shadowColor: "#5523D2",
+    shadowOpacity: 0.26,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 9 },
+    elevation: 8,
     marginBottom: 18,
   },
   titleRow: {
     flexDirection: "row",
-    justifyContent: "center",
     alignItems: "center",
-    gap: 8,
-    marginBottom: 6,
+    marginBottom: 14,
+  },
+  titleIcon: {
+    width: 50,
+    height: 50,
+    borderRadius: 16,
+    backgroundColor: "rgba(255,255,255,0.16)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  titleTextBlock: {
+    flex: 1,
+    marginLeft: 13,
+  },
+  kicker: {
+    color: "#DDD6FE",
+    fontSize: 11,
+    fontWeight: "900",
+    textTransform: "uppercase",
   },
   heading: {
-    fontSize: 28,
-    fontWeight: "bold",
-    color: "#1A1A1A",
+    fontSize: 25,
+    lineHeight: 31,
+    fontWeight: "900",
+    color: "#FFFFFF",
   },
   subText: {
-    textAlign: "center",
     fontSize: 14,
-    color: "#555",
+    color: "#EDE9FE",
     marginBottom: 18,
+    lineHeight: 20,
+    fontWeight: "600",
   },
   inputWrapper: {
     flexDirection: "row",
     alignItems: "flex-start",
     borderWidth: 1,
-    borderColor: "#E0E0E0",
+    borderColor: "rgba(255,255,255,0.22)",
     borderRadius: 14,
     padding: 14,
-    backgroundColor: "#FAFAFF",
+    backgroundColor: "#FFFFFF",
   },
   textBox: {
     flex: 1,
     marginLeft: 10,
     fontSize: 16,
-    color: "#333",
+    color: "#111827",
     minHeight: 140,
     textAlignVertical: "top",
+    fontWeight: "600",
   },
   errorText: {
-    color: "#E53935",
+    color: "#FCA5A5",
     fontSize: 13,
     marginTop: 6,
     marginLeft: 6,
@@ -317,7 +301,7 @@ const styles = StyleSheet.create({
   primaryBtn: {
     flexDirection: "row",
     gap: 8,
-    backgroundColor: "#6A0DAD",
+    backgroundColor: "#FFFFFF",
     paddingVertical: 16,
     borderRadius: 14,
     marginTop: 20,
@@ -329,7 +313,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   primaryText: {
-    color: "#FFFFFF",
+    color: "#5523D2",
     fontSize: 16,
     fontWeight: "700",
     letterSpacing: 0.5,
@@ -343,24 +327,30 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: "#6A0DAD",
+    borderColor: "#5523D2",
     backgroundColor: "#FFFFFF",
   },
   secondaryText: {
-    color: "#6A0DAD",
+    color: "#5523D2",
     fontSize: 15,
     fontWeight: "600",
   },
   historyCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
+    borderRadius: 22,
     padding: 20,
+    borderWidth: 1,
+    borderColor: "#E9D5FF",
+    shadowColor: "#5523D2",
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 5 },
     elevation: 4,
   },
   historyTitle: {
     fontSize: 20,
     fontWeight: "700",
-    color: "#1A1A1A",
+    color: "#111827",
     marginBottom: 14,
   },
   loaderWrap: {
@@ -369,20 +359,20 @@ const styles = StyleSheet.create({
   },
   loaderText: {
     marginTop: 10,
-    color: "#555",
+    color: "#667085",
   },
   emptyText: {
     textAlign: "center",
-    color: "#777",
+    color: "#667085",
     paddingVertical: 16,
   },
   historyItem: {
     borderWidth: 1,
-    borderColor: "#ECECEC",
+    borderColor: "#E9D5FF",
     borderRadius: 14,
     padding: 14,
     marginBottom: 12,
-    backgroundColor: "#FCFCFF",
+    backgroundColor: "#FBF9FF",
   },
   historyTopRow: {
     flexDirection: "row",
@@ -390,7 +380,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   historyDate: {
-    color: "#666",
+    color: "#667085",
     fontSize: 13,
     fontWeight: "600",
   },
@@ -400,7 +390,7 @@ const styles = StyleSheet.create({
     textTransform: "capitalize",
   },
   historyMessage: {
-    color: "#222",
+    color: "#111827",
     fontSize: 15,
     lineHeight: 22,
   },
@@ -409,6 +399,12 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     padding: 30,
     alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#E9D5FF",
+    shadowColor: "#5523D2",
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 7 },
     elevation: 6,
     margin: 20,
     marginTop: "35%",
@@ -417,11 +413,11 @@ const styles = StyleSheet.create({
     fontSize: 26,
     fontWeight: "bold",
     marginTop: 20,
-    color: "#1A1A1A",
+    color: "#111827",
   },
   successText: {
     fontSize: 15,
-    color: "#555",
+    color: "#667085",
     textAlign: "center",
     marginVertical: 16,
     lineHeight: 22,
@@ -429,7 +425,7 @@ const styles = StyleSheet.create({
   successPrimaryBtn: {
     flexDirection: "row",
     gap: 8,
-    backgroundColor: "#6A0DAD",
+    backgroundColor: "#5523D2",
     paddingVertical: 16,
     paddingHorizontal: 34,
     borderRadius: 18,
@@ -446,6 +442,6 @@ const styles = StyleSheet.create({
     marginTop: 18,
     fontSize: 15,
     fontWeight: "600",
-    color: "#6A0DAD",
+    color: "#5523D2",
   },
 });

@@ -155,7 +155,7 @@ export default function App() {
   if (loading) {
     return (
       <View style={styles.loaderWrap}>
-        <ActivityIndicator size="large" color="#800080" />
+        <ActivityIndicator size="large" color="#5523D2" />
         <Text style={styles.loaderText}>Loading quiz...</Text>
       </View>
     );
@@ -165,9 +165,6 @@ export default function App() {
     return (
       <View style={styles.loaderWrap}>
         <Text style={styles.loaderText}>Quiz not found.</Text>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Text style={styles.backText}>← Back to Quiz Home</Text>
-        </TouchableOpacity>
       </View>
     );
   }
@@ -251,10 +248,6 @@ export default function App() {
               <Text style={styles.restartText}>Retry Quiz</Text>
             </TouchableOpacity>
           ) : null}
-
-          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <Text style={styles.backText}>← Back to Quiz Home</Text>
-          </TouchableOpacity>
         </>
       )}
     </ScrollView>
@@ -297,12 +290,12 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   selectedOptionBtn: {
-    backgroundColor: "#800080",
+    backgroundColor: "#5523D2",
   },
   optionText: { fontSize: 15, fontWeight: "600" },
   selectedOptionText: { color: "white" },
   submitBtn: {
-    backgroundColor: "#800080",
+    backgroundColor: "#5523D2",
     paddingVertical: 14,
     borderRadius: 25,
     alignItems: "center",
@@ -323,7 +316,7 @@ const styles = StyleSheet.create({
   },
   restartBtn: {
     marginTop: 15,
-    backgroundColor: "#800080",
+    backgroundColor: "#5523D2",
     paddingVertical: 12,
     borderRadius: 30,
     alignItems: "center",
@@ -333,7 +326,7 @@ const styles = StyleSheet.create({
   restartText: { color: "white", fontSize: 16, fontWeight: "bold" },
   backBtn: {
     marginTop: 15,
-    backgroundColor: "#800080",
+    backgroundColor: "#5523D2",
     paddingVertical: 12,
     borderRadius: 30,
     alignItems: "center",

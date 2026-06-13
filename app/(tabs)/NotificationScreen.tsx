@@ -124,12 +124,12 @@ const styles = StyleSheet.create({
   },
 
   button: {
-    backgroundColor: "#800080",
+    backgroundColor: "#5523D2",
     padding: 14,
     borderRadius: 60,
     marginBottom: 18,
     alignItems: "center",
-    shadowColor: "#800080",
+    shadowColor: "#5523D2",
     shadowOpacity: 0.4,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
@@ -143,14 +143,14 @@ const styles = StyleSheet.create({
 
   divider: {
     height: 1,
-    backgroundColor: "#800080",
+    backgroundColor: "#5523D2",
     marginBottom: 10,
     opacity: 0.4,
   },
 
   tableHeader: {
     flexDirection: "row",
-    backgroundColor: "#800080",
+    backgroundColor: "#5523D2",
     paddingVertical: 10,
     borderRadius: 8,
     marginBottom: 5,
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderColor: "#800080",
+    borderColor: "#5523D2",
   },
 
   cell: {
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
   },
 
   backButton: {
-    backgroundColor: "#800080",
+    backgroundColor: "#5523D2",
     paddingVertical: 6,
     paddingHorizontal: 20,
     borderRadius: 20,

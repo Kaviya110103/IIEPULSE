@@ -19,6 +19,15 @@ type LeaveHistoryItem = {
   reason: string;
 };
 
+type AttendanceItem = {
+  id: string;
+  date: string;
+  status: string;
+  batch: string;
+  faculty: string;
+  remarks: string;
+};
+
 const formatDate = (value: string) => {
   if (!value) return "-";
   const date = new Date(value);
@@ -59,17 +68,24 @@ const formatLeaveType = (type?: string) => {
 export default function LeaveHistory() {
   const navigation = useNavigation();
   const [history, setHistory] = useState<LeaveHistoryItem[]>([]);
+  const [absentDetails, setAbsentDetails] = useState<AttendanceItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const loadLeaveHistory = async () => {
+    const loadData = async () => {
       try {
-        const response = await api.get("student-leave/");
-        const results = Array.isArray(response.data?.results)
-          ? response.data.results
+        const [leaveResponse, attendanceResponse] = await Promise.all([
+          api.get("student-leave/"),
+          api.get("attendance/", {
+            params: { student: "me" },
+          }),
+        ]);
+
+        const leaveResults = Array.isArray(leaveResponse.data?.results)
+          ? leaveResponse.data.results
           : [];
 
-        const mapped: LeaveHistoryItem[] = results.map((item: any) => ({
+        const mappedLeaves: LeaveHistoryItem[] = leaveResults.map((item: any) => ({
           id: String(item.id),
           type: formatLeaveType(item.leave_type),
           startDate: formatDate(item.start_date),
@@ -78,16 +94,33 @@ export default function LeaveHistory() {
           reason: item.reason || "-",
         }));
 
-        setHistory(mapped);
+        const attendanceResults = Array.isArray(attendanceResponse.data?.results)
+          ? attendanceResponse.data.results
+          : [];
+
+        const mappedAbsents: AttendanceItem[] = attendanceResults
+          .filter((item: any) => item.status?.toLowerCase() === "absent")
+          .map((item: any) => ({
+            id: String(item.id),
+            date: formatDate(item.date),
+            status: item.status || "",
+            batch: item.batch_number || "-",
+            faculty: item.marked_by || "-",
+            remarks: item.remarks?.trim() || "-",
+          }));
+
+        setHistory(mappedLeaves);
+        setAbsentDetails(mappedAbsents);
       } catch (error: any) {
-        console.error("Leave history fetch error:", error?.response?.data || error.message);
+        console.error("Leave/attendance fetch error:", error?.response?.data || error.message);
         setHistory([]);
+        setAbsentDetails([]);
       } finally {
         setLoading(false);
       }
     };
 
-    loadLeaveHistory();
+    loadData();
   }, []);
 
   const getStatusStyle = (status: string) => {
@@ -111,33 +144,48 @@ export default function LeaveHistory() {
       <ScrollView contentContainerStyle={styles.container}>
         {loading ? (
           <Text style={styles.emptyText}>Loading leave history...</Text>
-        ) : history.length === 0 ? (
-          <Text style={styles.emptyText}>No leave history found</Text>
         ) : (
-          history.map((item) => (
-            <View key={item.id} style={styles.card}>
-              <View style={styles.cardTop}>
-                <Text style={styles.cardTitle}>{item.type}</Text>
-                <View style={[styles.statusBadge, getStatusStyle(item.status)]}>
-                  <Text style={styles.statusText}>{item.status}</Text>
+          <>
+            <Text style={styles.sectionTitle}>Leave Details</Text>
+
+            {history.length === 0 ? (
+              <Text style={styles.emptyText}>No leave history found</Text>
+            ) : (
+              history.map((item) => (
+                <View key={item.id} style={styles.card}>
+                  <View style={styles.cardTop}>
+                    <Text style={styles.cardTitle}>{item.type}</Text>
+                    <View style={[styles.statusBadge, getStatusStyle(item.status)]}>
+                      <Text style={styles.statusText}>{item.status}</Text>
+                    </View>
+                  </View>
+
+                  <Text style={styles.text}>
+                    {item.startDate} → {item.endDate}
+                  </Text>
+                  <Text style={styles.text}>{item.reason}</Text>
                 </View>
-              </View>
+              ))
+            )}
 
-              <Text style={styles.text}>
-                📅 {item.startDate} → {item.endDate}
-              </Text>
-              <Text style={styles.text}>📝 {item.reason}</Text>
+            <Text style={styles.sectionTitle}>Absent Details</Text>
+
+            <View style={styles.card}>
+              {absentDetails.length === 0 ? (
+                <Text style={styles.text}>No absent records found</Text>
+              ) : (
+                absentDetails.map((absent) => (
+                  <View key={absent.id} style={styles.absentCard}>
+                    <Text style={styles.absentDateText}>{absent.date}</Text>
+                    <Text style={styles.absentMeta}>Batch: {absent.batch}</Text>
+                    <Text style={styles.absentMeta}>Faculty: {absent.faculty}</Text>
+                    <Text style={styles.absentMeta}>Remarks: {absent.remarks}</Text>
+                  </View>
+                ))
+              )}
             </View>
-          ))
+          </>
         )}
-
-        <TouchableOpacity
-          style={styles.backBtnBottom}
-          onPress={() => navigation.goBack()}
-        >
-          <Ionicons name="arrow-back-outline" size={16} color="#fff" />
-          <Text style={styles.backText}>Back</Text>
-        </TouchableOpacity>
 
         <View style={{ height: 20 }} />
       </ScrollView>
@@ -159,6 +207,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     elevation: 3,
   },
+
   headerTitle: {
     fontSize: 20,
     fontWeight: "bold",
@@ -167,6 +216,13 @@ const styles = StyleSheet.create({
 
   container: {
     padding: 20,
+  },
+
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: "#5523D2",
+    marginBottom: 10,
   },
 
   card: {
@@ -198,6 +254,27 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
 
+  absentCard: {
+    backgroundColor: "#FAFAFA",
+    borderRadius: 10,
+    padding: 10,
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: "#EEE",
+  },
+
+  absentDateText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#333",
+  },
+
+  absentMeta: {
+    fontSize: 13,
+    color: "#666",
+    marginTop: 4,
+  },
+
   emptyText: {
     textAlign: "center",
     color: "#555",
@@ -221,9 +298,11 @@ const styles = StyleSheet.create({
   approved: {
     backgroundColor: "#1A8F0A",
   },
+
   pending: {
     backgroundColor: "#D48806",
   },
+
   rejected: {
     backgroundColor: "#C71F1F",
   },
@@ -236,9 +315,10 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 18,
     borderRadius: 20,
-    backgroundColor: "#800080",
+    backgroundColor: "#5523D2",
     alignSelf: "center",
   },
+
   backText: {
     color: "#fff",
     fontSize: 14,

@@ -1,14 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter, useSegments } from "expo-router";
+import { Href, useRouter, useSegments } from "expo-router";
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 const tabs = [
-  { name: "home", label: "Home", icon: "home" },
-  { name: "attendance", label: "Attendance", icon: "calendar" },
-  { name: "logsheet", label: "Leave", icon: "document-text-outline" },
-  { name: "profile", label: "Profile", icon: "person-outline" },
-  { name: "quiz", label: "Quiz", icon: "school-outline" },
+  { name: "home", href: "/home", label: "Overview", icon: "grid-outline" },
+  { name: "attendance", href: "/attendance", label: "Attendance", icon: "time-outline" },
+  { name: "welcome", href: "/welcome", label: "Home", icon: "home" },
+  { name: "logsheet", href: "/logsheet", label: "Logsheet", icon: "document-text-outline" },
+  { name: "quizzes", href: "/quizzes", label: "Quizzes", icon: "school-outline" },
 ];
 
 export default function CustomBottomNav() {
@@ -22,17 +22,25 @@ export default function CustomBottomNav() {
     <View style={styles.container}>
       {tabs.map((tab) => {
         const isActive = activeTab === tab.name;
+        const isHome = tab.name === "welcome";
         return (
           <TouchableOpacity
             key={tab.name}
-            onPress={() => router.push(`/${tab.name}`)}
-            style={styles.tabButton}
+            onPress={() => router.push(tab.href as Href)}
+            style={[
+              styles.tabButton,
+              isActive && styles.tabButtonActive,
+              isHome && styles.homeTab,
+              isHome && isActive && styles.homeTabActive,
+            ]}
           >
-            <Ionicons
-              name={tab.icon as any}
-              size={22}
-              color={isActive ? "#fff" : "#ddd"}
-            />
+            <View style={[styles.iconWrap, isHome && styles.homeIconWrap, isActive && styles.iconWrapActive]}>
+              <Ionicons
+                name={tab.icon as any}
+                size={isHome ? 24 : 21}
+                color={isActive ? "#5523D2" : isHome ? "#FFFFFF" : "#E9D5FF"}
+              />
+            </View>
             <Text style={[styles.label, isActive && styles.activeLabel]}>
               {tab.label}
             </Text>
@@ -46,30 +54,69 @@ export default function CustomBottomNav() {
 const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
-    backgroundColor: "#7B1FA2",
-    paddingVertical: 12,
-    paddingHorizontal: 10,
-    borderRadius: 25,
-    marginHorizontal: 20,
-    marginBottom: 20,
+    backgroundColor: "#5523D2",
+    paddingVertical: 7,
+    paddingHorizontal: 8,
+    borderRadius: 22,
+    marginHorizontal: 14,
+    marginBottom: 12,
+    minHeight: 72,
     justifyContent: "space-between",
     position: "absolute",
     left: 0,
     right: 0,
-    bottom: 10, // lifts it above screen bottom edge
-    shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 5,
+    bottom: 0,
+    shadowColor: "#5523D2",
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 12,
   },
   tabButton: {
     flex: 1,
+    minHeight: 56,
+    borderRadius: 16,
     alignItems: "center",
+    justifyContent: "center",
+  },
+  tabButtonActive: {
+    backgroundColor: "rgba(255,255,255,0.12)",
+  },
+  homeTab: {
+    transform: [{ translateY: -8 }],
+  },
+  homeTabActive: {
+    backgroundColor: "transparent",
+  },
+  iconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iconWrapActive: {
+    backgroundColor: "#FFFFFF",
+  },
+  homeIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#7C3AED",
+    borderWidth: 4,
+    borderColor: "#F6F3FF",
+    shadowColor: "#111827",
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 7,
   },
   label: {
     fontSize: 10,
-    color: "#ddd",
+    color: "#E9D5FF",
     marginTop: 2,
+    fontWeight: "900",
+    textAlign: "center",
   },
   activeLabel: {
     color: "#fff",

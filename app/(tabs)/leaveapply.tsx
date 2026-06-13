@@ -47,7 +47,6 @@ export default function LeaveApplyScreen() {
   const [endDate, setEndDate] = useState<Date | null>(null);
 
   const [reason, setReason] = useState("");
-  const [contact, setContact] = useState("");
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
@@ -152,13 +151,12 @@ export default function LeaveApplyScreen() {
     setStartDate(null);
     setEndDate(null);
     setReason("");
-    setContact("");
     setUploadedFiles([]);
     setPreviewImage(null);
   };
 
   const handleSubmit = async () => {
-    if (!leaveType || !startDate || !endDate || !reason.trim() || !contact.trim()) {
+    if (!leaveType || !startDate || !endDate || !reason.trim()) {
       Alert.alert("Error", "Please fill all required fields");
       return;
     }
@@ -176,7 +174,6 @@ export default function LeaveApplyScreen() {
         start_date: formatApiDate(startDate),
         end_date: formatApiDate(endDate),
         reason: reason.trim(),
-        contact_info: contact.trim(),
       };
 
       await api.post("student-leave/", payload);
@@ -201,19 +198,20 @@ export default function LeaveApplyScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color="#800080" />
-          <Text style={styles.backText}>Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Leave Application</Text>
-        <View style={{ width: 60 }} />
-      </View>
-
       <ScrollView contentContainerStyle={styles.container}>
+        <View style={styles.hero}>
+          <View style={styles.heroIcon}>
+            <Ionicons name="calendar-clear-outline" size={25} color="#FFFFFF" />
+          </View>
+          <View style={styles.heroTextBlock}>
+            <Text style={styles.heroKicker}>Student Request</Text>
+            <Text style={styles.headerTitle}>Leave Application</Text>
+          </View>
+        </View>
+
         <Text style={styles.label}>Student Name</Text>
         <View style={styles.inputWrapper}>
-          <Ionicons name="person-outline" size={20} color="#800080" />
+          <Ionicons name="person-outline" size={20} color="#5523D2" />
           <TextInput
             style={styles.input}
             value={loadingProfile ? "Loading..." : studentName}
@@ -223,7 +221,7 @@ export default function LeaveApplyScreen() {
 
         <Text style={styles.label}>Batch</Text>
         <View style={styles.inputWrapper}>
-          <Ionicons name="people-outline" size={20} color="#800080" />
+          <Ionicons name="people-outline" size={20} color="#5523D2" />
           <TextInput
             style={styles.input}
             value={loadingProfile ? "Loading..." : batch}
@@ -233,7 +231,7 @@ export default function LeaveApplyScreen() {
 
         <Text style={styles.label}>Course</Text>
         <View style={styles.inputWrapper}>
-          <Ionicons name="school-outline" size={20} color="#800080" />
+          <Ionicons name="school-outline" size={20} color="#5523D2" />
           <TextInput
             style={styles.input}
             value={loadingProfile ? "Loading..." : course}
@@ -251,18 +249,21 @@ export default function LeaveApplyScreen() {
           setItems={setItems}
           listMode="MODAL"
           style={styles.dropdown}
+          dropDownContainerStyle={styles.dropdownContainer}
+          textStyle={styles.dropdownText}
+          placeholderStyle={styles.dropdownPlaceholder}
           placeholder="Select leave type"
         />
 
         <Text style={styles.label}>Leave Dates</Text>
         <View style={styles.row}>
           <TouchableOpacity style={styles.dateBox} onPress={showStartPicker}>
-            <Ionicons name="calendar-outline" size={20} color="#800080" />
+            <Ionicons name="calendar-outline" size={20} color="#5523D2" />
             <Text style={styles.dateText}>{formatDate(startDate)}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.dateBox} onPress={showEndPicker}>
-            <Ionicons name="calendar-outline" size={20} color="#800080" />
+            <Ionicons name="calendar-outline" size={20} color="#5523D2" />
             <Text style={styles.dateText}>{formatDate(endDate)}</Text>
           </TouchableOpacity>
         </View>
@@ -281,11 +282,12 @@ export default function LeaveApplyScreen() {
           value={reason}
           onChangeText={setReason}
           placeholder="Enter reason for leave"
+          placeholderTextColor="#98A2B3"
         />
 
         <Text style={styles.label}>Upload Proof (Optional)</Text>
         <TouchableOpacity style={styles.uploadBtn} onPress={handleFileUpload}>
-          <Ionicons name="cloud-upload-outline" size={22} color="#800080" />
+          <Ionicons name="cloud-upload-outline" size={22} color="#5523D2" />
           <Text style={styles.uploadText}>Upload Files</Text>
         </TouchableOpacity>
 
@@ -298,7 +300,7 @@ export default function LeaveApplyScreen() {
             {file.mimeType?.startsWith("image") ? (
               <Image source={{ uri: file.uri }} style={styles.previewImg} />
             ) : (
-              <Ionicons name="document-text-outline" size={28} color="#800080" />
+              <Ionicons name="document-text-outline" size={28} color="#5523D2" />
             )}
 
             <Text style={styles.fileName} numberOfLines={1}>
@@ -311,25 +313,13 @@ export default function LeaveApplyScreen() {
           </TouchableOpacity>
         ))}
 
-        <Text style={styles.label}>Contact Number</Text>
-        <View style={styles.inputWrapper}>
-          <Ionicons name="call-outline" size={20} color="#800080" />
-          <TextInput
-            style={styles.input}
-            keyboardType="phone-pad"
-            value={contact}
-            onChangeText={setContact}
-            placeholder="Enter contact number"
-          />
-        </View>
-
         <TouchableOpacity
           onPress={handleSubmit}
           style={{ marginTop: 25 }}
           disabled={submitting}
         >
           <LinearGradient
-            colors={["#800080", "#673ab7"]}
+            colors={["#5523D2", "#7C3AED"]}
             style={[styles.submitBtn, submitting && { opacity: 0.7 }]}
           >
             <Text style={styles.submitText}>
@@ -355,20 +345,52 @@ export default function LeaveApplyScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#f2f2f2" },
+  safe: { flex: 1, backgroundColor: "#F6F3FF" },
 
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    padding: 15,
-    backgroundColor: "#fff",
-  },
   backBtn: { flexDirection: "row", alignItems: "center" },
-  backText: { marginLeft: 6, fontWeight: "600", color: "#800080" },
-  headerTitle: { fontSize: 18, fontWeight: "bold", color: "#800080" },
+  backText: { marginLeft: 6, fontWeight: "600", color: "#5523D2" },
+  headerTitle: {
+    fontSize: 24,
+    lineHeight: 31,
+    fontWeight: "900",
+    color: "#FFFFFF",
+  },
 
-  container: { padding: 20 },
-  label: { marginTop: 10, fontWeight: "600" },
+  container: { padding: 16, paddingTop: 46, paddingBottom: 36 },
+  hero: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#5523D2",
+    borderRadius: 28,
+    padding: 18,
+    marginBottom: 18,
+    shadowColor: "#5523D2",
+    shadowOpacity: 0.26,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 9 },
+    elevation: 8,
+  },
+  heroIcon: {
+    width: 50,
+    height: 50,
+    borderRadius: 16,
+    backgroundColor: "rgba(255,255,255,0.16)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroTextBlock: { flex: 1, marginLeft: 13 },
+  heroKicker: {
+    color: "#DDD6FE",
+    fontSize: 11,
+    fontWeight: "900",
+    textTransform: "uppercase",
+  },
+  label: {
+    marginTop: 12,
+    color: "#2E1065",
+    fontSize: 13,
+    fontWeight: "800",
+  },
 
   inputWrapper: {
     flexDirection: "row",
@@ -377,10 +399,29 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 14,
     marginTop: 6,
+    borderWidth: 1,
+    borderColor: "#E9D5FF",
   },
-  input: { flex: 1, marginLeft: 10, color: "#222" },
+  input: { flex: 1, marginLeft: 10, color: "#111827", fontWeight: "600" },
 
-  dropdown: { marginTop: 6, borderRadius: 14 },
+  dropdown: {
+    marginTop: 6,
+    borderRadius: 14,
+    minHeight: 50,
+    borderColor: "#E9D5FF",
+    backgroundColor: "#FFFFFF",
+  },
+  dropdownContainer: {
+    borderColor: "#E9D5FF",
+    backgroundColor: "#FFFFFF",
+  },
+  dropdownText: {
+    color: "#111827",
+    fontWeight: "600",
+  },
+  dropdownPlaceholder: {
+    color: "#98A2B3",
+  },
 
   row: { flexDirection: "row", justifyContent: "space-between", marginTop: 10 },
   dateBox: {
@@ -390,8 +431,10 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     flexDirection: "row",
     alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#E9D5FF",
   },
-  dateText: { marginLeft: 8 },
+  dateText: { marginLeft: 8, color: "#111827", fontWeight: "600" },
 
   textArea: {
     backgroundColor: "#fff",
@@ -400,10 +443,23 @@ const styles = StyleSheet.create({
     padding: 12,
     marginTop: 6,
     textAlignVertical: "top",
+    borderWidth: 1,
+    borderColor: "#E9D5FF",
+    color: "#111827",
+    fontWeight: "600",
   },
 
-  uploadBtn: { flexDirection: "row", alignItems: "center", marginTop: 8 },
-  uploadText: { marginLeft: 8, color: "#800080", fontWeight: "600" },
+  uploadBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 8,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#E9D5FF",
+    padding: 13,
+  },
+  uploadText: { marginLeft: 8, color: "#5523D2", fontWeight: "600" },
 
   fileRow: {
     flexDirection: "row",
@@ -412,13 +468,15 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: 12,
     marginTop: 8,
+    borderWidth: 1,
+    borderColor: "#E9D5FF",
   },
   previewImg: { width: 40, height: 40, borderRadius: 6, marginRight: 8 },
-  fileName: { flex: 1, color: "#800080", marginHorizontal: 6 },
+  fileName: { flex: 1, color: "#5523D2", marginHorizontal: 6 },
 
   submitBtn: {
     padding: 16,
-    borderRadius: 30,
+    borderRadius: 16,
     alignItems: "center",
   },
   submitText: { color: "#fff", fontSize: 18, fontWeight: "bold" },
